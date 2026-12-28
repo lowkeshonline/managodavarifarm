@@ -112,9 +112,14 @@ interface DeliveryCheckRow {
 }
 
 type OrderRowWithRelations = OrderRow & {
-  order_items?: OrderItemRow[] | null;
-  payments?: PaymentRow[] | null;
+  order_items?: OrderItemRow[] | OrderItemRow | null;
+  payments?: PaymentRow[] | PaymentRow | null;
 };
+
+function asArray<T>(value: T | T[] | null | undefined): T[] {
+  if (value == null) return [];
+  return Array.isArray(value) ? value : [value];
+}
 
 function mapProduct(row: ProductRow): Product {
   return {
@@ -202,10 +207,10 @@ function mapSupport(row: SupportRow): SupportQuery {
 }
 
 function mapOrderWithDetails(row: OrderRowWithRelations): OrderWithDetails {
-  const payments = (row.payments ?? []).map(mapPayment);
+  const payments = asArray(row.payments).map(mapPayment);
   return {
     ...mapOrder(row),
-    items: (row.order_items ?? []).map(mapOrderItem),
+    items: asArray(row.order_items).map(mapOrderItem),
     payment:
       payments.find((payment) => payment.status === "paid") ?? payments[0] ?? null,
   };
