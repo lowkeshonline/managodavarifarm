@@ -339,8 +339,16 @@ export const supabaseStore: Store = {
       estimated_delivery_date: order.estimatedDeliveryDate,
       created_at: order.createdAt,
       updated_at: order.updatedAt,
-      order_items: items.map((item) => ({
+    });
+    if (error) {
+      if (error.code === "23505") throw new OrderNumberConflictError();
+      fail("insertOrder", error);
+    }
+
+    const { error: itemsError } = await supabase.from("order_items").insert(
+      items.map((item) => ({
         id: item.id,
+        order_id: item.orderId,
         product_id: item.productId,
         product_name: item.productName,
         pack_size: item.packSize,
@@ -348,25 +356,31 @@ export const supabaseStore: Store = {
         quantity: item.quantity,
         line_total_paise: item.lineTotalPaise,
       })),
-      payments: [
-        {
-          id: payment.id,
-          amount_paise: payment.amountPaise,
-          method: payment.method,
-          status: payment.status,
-          upi_id: payment.upiId,
-          transaction_ref: payment.transactionRef,
-          verified_at: payment.verifiedAt,
-          verified_by: payment.verifiedBy,
-          admin_note: payment.adminNote,
-          created_at: payment.createdAt,
-          updated_at: payment.updatedAt,
-        },
-      ],
+    );
+    if (itemsError) {
+      console.error(`[supabase] insertOrderItems: ${itemsError.message}`);
+      await supabase.from("orders").delete().eq("id", order.id);
+      throw new Error("insertOrder failed.");
+    }
+
+    const { error: paymentError } = await supabase.from("payments").insert({
+      id: payment.id,
+      order_id: payment.orderId,
+      amount_paise: payment.amountPaise,
+      method: payment.method,
+      status: payment.status,
+      upi_id: payment.upiId,
+      transaction_ref: payment.transactionRef,
+      verified_at: payment.verifiedAt,
+      verified_by: payment.verifiedBy,
+      admin_note: payment.adminNote,
+      created_at: payment.createdAt,
+      updated_at: payment.updatedAt,
     });
-    if (error) {
-      if (error.code === "23505") throw new OrderNumberConflictError();
-      fail("insertOrder", error);
+    if (paymentError) {
+      console.error(`[supabase] insertOrderPayment: ${paymentError.message}`);
+      await supabase.from("orders").delete().eq("id", order.id);
+      throw new Error("insertOrder failed.");
     }
   },
 
