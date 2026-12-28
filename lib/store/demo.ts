@@ -30,6 +30,7 @@ import type {
 interface DemoDb {
   products: Product[];
   orders: Order[];
+  orderDrafts: InsertOrderInput[];
   orderItems: OrderItem[];
   payments: Payment[];
   supportQueries: SupportQuery[];
@@ -52,6 +53,7 @@ function seedDb(): DemoDb {
       updatedAt: now,
     })),
     orders: [],
+    orderDrafts: [],
     orderItems: [],
     payments: [],
     supportQueries: [],
@@ -75,10 +77,13 @@ async function readDb(): Promise<DemoDb> {
     return {
       products: parsed.products ?? [],
       orders: parsed.orders ?? [],
+      orderDrafts: parsed.orderDrafts ?? [],
       orderItems: parsed.orderItems ?? [],
       payments: parsed.payments ?? [],
       supportQueries: parsed.supportQueries ?? [],
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}),
+        address: parsed.settings?.address === "Godavari Delta, Rajahmundry, East Godavari, Andhra Pradesh 533101" ? "Kakinada" : (parsed.settings?.address ?? DEFAULT_SETTINGS.address),
+      },
       deliveryChecks: parsed.deliveryChecks ?? [],
       routesUsage: parsed.routesUsage ?? {},
     };
@@ -160,19 +165,19 @@ export const demoStore: Store = {
 
   async insertOrder(input: InsertOrderInput) {
     await mutate((db) => {
-      if (db.orders.some((order) => order.orderNumber === input.order.orderNumber)) {
+      if (db.orders.some((order) => order.orderNumber === input.order.orderNumber) || db.orderDrafts.some((draft) => draft.order.orderNumber === input.order.orderNumber)) {
         throw new OrderNumberConflictError();
       }
-      db.orders.push(input.order);
-      db.orderItems.push(...input.items);
-      db.payments.push(input.payment);
+      db.orderDrafts.push(input);
     });
   },
 
   async getOrder(id) {
     const db = await readDb();
     const order = db.orders.find((entry) => entry.id === id);
-    return order ? joinOrder(db, order) : null;
+    if (order) return joinOrder(db, order);
+    const draft = db.orderDrafts.find((entry) => entry.order.id === id);
+    return draft ? { ...draft.order, items: draft.items, payment: draft.payment } : null;
   },
 
   async getOrderByNumber(orderNumber) {
@@ -184,7 +189,7 @@ export const demoStore: Store = {
   async listOrders() {
     const db = await readDb();
     return db.orders
-      .slice()
+      .filter((order) => ["paid", "refunded"].includes(order.paymentStatus) || db.payments.some((payment) => payment.orderId === order.id && payment.transactionRef))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((order) => joinOrder(db, order));
   },
@@ -201,6 +206,13 @@ export const demoStore: Store = {
 
   async submitPaymentReference(orderId, reference) {
     return mutate((db) => {
+      const draftIndex = db.orderDrafts.findIndex((entry) => entry.order.id === orderId);
+      if (draftIndex !== -1) {
+        const [draft] = db.orderDrafts.splice(draftIndex, 1);
+        db.orders.push(draft.order);
+        db.orderItems.push(...draft.items);
+        db.payments.push(draft.payment);
+      }
       const order = db.orders.find((entry) => entry.id === orderId);
       const payment = db.payments.find((entry) => entry.orderId === orderId);
       if (!order || !payment) return null;

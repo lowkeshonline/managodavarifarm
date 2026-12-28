@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { clearCartOnPaymentArrival } from "@/lib/cart-store";
 import { cn } from "@/lib/format";
 import type { PaymentStatus } from "@/lib/types";
 
@@ -21,6 +22,10 @@ export function PaymentReferenceForm({
   const [reference, setReference] = useState(initialReference ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    clearCartOnPaymentArrival(orderId);
+  }, [orderId]);
 
   const awaiting = paymentStatus === "awaiting_verification";
   const previouslyFailed = paymentStatus === "failed";

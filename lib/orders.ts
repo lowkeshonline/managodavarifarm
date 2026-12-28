@@ -49,8 +49,7 @@ function generateOrderNumber(): string {
 
 /**
  * Validates the request, re-prices every line from active products in storage
- * (never trusting client prices), and persists the order + items + pending
- * payment in one atomic insert.
+ * (never trusting client prices), and saves a draft until payment reference submission.
  */
 export async function createOrder(rawInput: unknown): Promise<{
   id: string;

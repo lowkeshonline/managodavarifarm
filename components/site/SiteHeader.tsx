@@ -19,7 +19,7 @@ const NAV_LINKS = [
   { href: "/eggs", label: "Our Eggs" },
   { href: "/track", label: "Track Order" },
   { href: "/#about", label: "About Us" },
-  { href: "/support", label: "Contact" },
+  { href: "/support", label: "Support" },
 ] as const;
 
 export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {

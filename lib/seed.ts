@@ -59,7 +59,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   phone: "+91 89855 54242",
   email: "managodavarifarm@gmail.com",
   instagram: "https://www.instagram.com/managodavarifarm/",
-  address: "Godavari Delta, Rajahmundry, East Godavari, Andhra Pradesh 533101",
+  address: "Kakinada",
   deliveryAreas: "Rajahmundry, Kakinada and selected areas in Hyderabad",
   deliveryZones: defaultDeliveryZones(),
   deliveryEstimate: "We collect all orders first, then source fresh stock and deliver as it arrives.",
@@ -67,5 +67,5 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   deliveryFeePaise: 0,
   upiId: "managodavarifarm@upi",
   upiPayeeName: "Mana Godavari Farm",
-  announcement: "Free local delivery in Rajahmundry & Kakinada",
+  announcement: "Want a website like this for your business? Contact the developer",
 };

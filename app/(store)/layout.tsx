@@ -16,12 +16,12 @@ export default async function StoreLayout({
         Skip to main content
       </a>
       {settings.acceptingOrders ? (
-        settings.announcement ? (
+        (
           <div className="announcement-bar" role="note">
             <span className="announcement-dot" aria-hidden="true" />
-            {settings.announcement}
+            <a href="https://www.lowkesh.me/" target="_blank" rel="noopener noreferrer">Want a website like this for your business? Contact the developer</a>
           </div>
-        ) : null
+        )
       ) : (
         <div className="announcement-bar announcement-bar-warning" role="note">
           We&apos;re not accepting new orders right now. Please check back soon or reach out

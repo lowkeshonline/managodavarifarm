@@ -323,69 +323,12 @@ export const supabaseStore: Store = {
 
   async insertOrder(input: InsertOrderInput) {
     const supabase = createAdminSupabase();
-    const { order, items, payment } = input;
-    const { error } = await supabase.from("orders").insert({
-      id: order.id,
-      order_number: order.orderNumber,
-      customer_name: order.customerName,
-      customer_phone: order.customerPhone,
-      delivery_address: order.deliveryAddress,
-      latitude: order.latitude,
-      longitude: order.longitude,
-      subtotal_paise: order.subtotalPaise,
-      delivery_fee_paise: order.deliveryFeePaise,
-      total_paise: order.totalPaise,
-      order_status: order.orderStatus,
-      payment_status: order.paymentStatus,
-      payment_method: order.paymentMethod,
-      notes: order.notes,
-      hub_id: order.hubId,
-      hub_name: order.hubName,
-      estimated_delivery_date: order.estimatedDeliveryDate,
-      created_at: order.createdAt,
-      updated_at: order.updatedAt,
+    const { error } = await supabase.from("order_drafts").insert({
+      id: input.order.id, order_number: input.order.orderNumber, payload: input,
     });
     if (error) {
       if (error.code === "23505") throw new OrderNumberConflictError();
       fail("insertOrder", error);
-    }
-
-    const { error: itemsError } = await supabase.from("order_items").insert(
-      items.map((item) => ({
-        id: item.id,
-        order_id: item.orderId,
-        product_id: item.productId,
-        product_name: item.productName,
-        pack_size: item.packSize,
-        unit_price_paise: item.unitPricePaise,
-        quantity: item.quantity,
-        line_total_paise: item.lineTotalPaise,
-      })),
-    );
-    if (itemsError) {
-      console.error(`[supabase] insertOrderItems: ${itemsError.message}`);
-      await supabase.from("orders").delete().eq("id", order.id);
-      throw new Error("insertOrder failed.");
-    }
-
-    const { error: paymentError } = await supabase.from("payments").insert({
-      id: payment.id,
-      order_id: payment.orderId,
-      amount_paise: payment.amountPaise,
-      method: payment.method,
-      status: payment.status,
-      upi_id: payment.upiId,
-      transaction_ref: payment.transactionRef,
-      verified_at: payment.verifiedAt,
-      verified_by: payment.verifiedBy,
-      admin_note: payment.adminNote,
-      created_at: payment.createdAt,
-      updated_at: payment.updatedAt,
-    });
-    if (paymentError) {
-      console.error(`[supabase] insertOrderPayment: ${paymentError.message}`);
-      await supabase.from("orders").delete().eq("id", order.id);
-      throw new Error("insertOrder failed.");
     }
   },
 
@@ -397,7 +340,12 @@ export const supabaseStore: Store = {
       .eq("id", id)
       .maybeSingle();
     if (error) fail("getOrder", error);
-    return data ? mapOrderWithDetails(data as OrderRowWithRelations) : null;
+    if (data) return mapOrderWithDetails(data as OrderRowWithRelations);
+    const { data: draft, error: draftError } = await supabase.from("order_drafts").select("payload").eq("id", id).maybeSingle();
+    if (draftError) fail("getOrderDraft", draftError);
+    if (!draft) return null;
+    const payload = draft.payload as InsertOrderInput;
+    return { ...payload.order, items: payload.items, payment: payload.payment };
   },
 
   async getOrderByNumber(orderNumber) {
@@ -418,7 +366,7 @@ export const supabaseStore: Store = {
       .select(ORDER_WITH_RELATIONS)
       .order("created_at", { ascending: false });
     if (error) fail("listOrders", error);
-    return ((data ?? []) as OrderRowWithRelations[]).map(mapOrderWithDetails);
+    return ((data ?? []) as OrderRowWithRelations[]).map(mapOrderWithDetails).filter((order) => ["paid", "refunded"].includes(order.paymentStatus) || Boolean(order.payment?.transactionRef));
   },
 
   async updateOrderStatus(id, status) {
@@ -450,6 +398,8 @@ export const supabaseStore: Store = {
 
   async submitPaymentReference(orderId, reference) {
     const supabase = createAdminSupabase();
+    const { error: promoteError } = await supabase.rpc("submit_order_draft", { draft_id: orderId, reference });
+    if (promoteError) fail("submitOrderDraft", promoteError);
     const now = new Date().toISOString();
     const { data, error } = await supabase
       .from("payments")

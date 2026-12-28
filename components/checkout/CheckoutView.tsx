@@ -34,7 +34,7 @@ import {
   resolveCartLines,
 } from "@/lib/cart-pricing";
 import {
-  clearCart,
+  prepareCartClear,
   useCartLines,
   useCartReady,
 } from "@/lib/cart-store";
@@ -300,7 +300,8 @@ export function CheckoutView({
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitState, setSubmitState] = useState<"idle" | "submitting" | "opening-payment">("idle");
+  const submitting = submitState !== "idle";
 
   const [selectedHubId, setSelectedHubId] = useState<string | null>(null);
   const [hubConfirmed, setHubConfirmed] = useState(false);
@@ -567,7 +568,7 @@ export function CheckoutView({
       return;
     }
 
-    setSubmitting(true);
+    setSubmitState("submitting");
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
@@ -591,14 +592,15 @@ export function CheckoutView({
         setFormError(
           data.error ?? "We couldn't place your order right now. Please try again in a moment.",
         );
-        setSubmitting(false);
+        setSubmitState("idle");
         return;
       }
-      clearCart();
+      prepareCartClear(data.id, lines);
+      setSubmitState("opening-payment");
       router.push(`/order/${data.id}/pay`);
     } catch {
       setFormError("Network error. Please check your connection and try again.");
-      setSubmitting(false);
+      setSubmitState("idle");
     }
   }
 
@@ -1020,7 +1022,7 @@ export function CheckoutView({
                 {submitting ? (
                   <>
                     <span className="spinner spinner-light" aria-hidden="true" />
-                    Placing order…
+                    {submitState === "opening-payment" ? "Opening payment page…" : "Preparing payment…"}
                   </>
                 ) : (
                   <>

@@ -421,3 +421,5 @@ format, and all dates are displayed in IST (`Asia/Kolkata`).
   via Wikimedia Commons. Attribution is also shown on the home page.
 - Map tiles: © OpenStreetMap contributors (when the keyless fallback is active).
 - Logo and brand assets: Mana Godavari Farm.
+
+The checkout draft flow requires Supabase migration `0005_order_drafts_and_storefront.sql` before deploying the corresponding application changes. Existing orders without a submitted reference are hidden from the admin lists.

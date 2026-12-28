@@ -496,6 +496,12 @@ button:disabled {
   text-align: center;
 }
 
+.announcement-bar a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .announcement-dot {
   width: 6px;
   height: 6px;

@@ -14,6 +14,7 @@ const EMPTY_CART: CartLine[] = [];
 
 let lines: CartLine[] = EMPTY_CART;
 let loaded = false;
+let pendingCheckout: { orderId: string; cart: CartLine[] } | null = null;
 const listeners = new Set<() => void>();
 
 function clampQuantity(value: number): number {
@@ -151,7 +152,14 @@ export function removeFromCart(productId: string): void {
   commit(lines.filter((line) => line.productId !== productId));
 }
 
-export function clearCart(): void {
-  ensureLoaded();
-  commit([]);
+export function prepareCartClear(orderId: string, cart: CartLine[]): void {
+  pendingCheckout = { orderId, cart };
+}
+
+export function clearCartOnPaymentArrival(orderId: string): void {
+  if (pendingCheckout?.orderId !== orderId) return;
+  const { cart } = pendingCheckout;
+  pendingCheckout = null;
+  // Preserve cart edits made while checkout or navigation was in flight.
+  if (getSnapshot() === cart) commit([]);
 }
