@@ -102,7 +102,9 @@ npm run start       # serve the production build
    [`supabase/migrations/0001_initial.sql`](supabase/migrations/0001_initial.sql), then
    [`supabase/migrations/0002_delivery_checks.sql`](supabase/migrations/0002_delivery_checks.sql),
    then
-   [`supabase/migrations/0003_order_hub_and_estimated_delivery.sql`](supabase/migrations/0003_order_hub_and_estimated_delivery.sql)
+   [`supabase/migrations/0003_order_hub_and_estimated_delivery.sql`](supabase/migrations/0003_order_hub_and_estimated_delivery.sql),
+   then
+   [`supabase/migrations/0004_service_role_grants.sql`](supabase/migrations/0004_service_role_grants.sql)
    (or link the project and run `supabase db push`).
    - `0001_initial.sql` creates enums `order_status`, `payment_status`, `support_status`;
      tables `products`, `settings`, `orders`, `order_items`, `payments`, `support_queries`,
@@ -113,6 +115,8 @@ npm run start       # serve the production build
      request atomically.
    - `0003_order_hub_and_estimated_delivery.sql` adds nullable `hub_id`, `hub_name`
      and `estimated_delivery_date` columns to `orders`.
+   - `0004_service_role_grants.sql` grants the server-only `service_role` DML access to
+     the application tables; `anon` / `authenticated` remain deny-all.
    - RLS is enabled on every table and all privileges are revoked from `anon` /
      `authenticated` with no policies — deny-all for browser clients; all reads/writes
      happen on the server with the secret key.
@@ -351,6 +355,7 @@ proxy.ts                   refreshes Supabase auth cookies for /admin routes
 supabase/migrations/0001_initial.sql
 supabase/migrations/0002_delivery_checks.sql
 supabase/migrations/0003_order_hub_and_estimated_delivery.sql
+supabase/migrations/0004_service_role_grants.sql
 scripts/create-admin.mjs
 public/images/             logo, hero, product photos, farm story photo
 ```
