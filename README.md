@@ -17,7 +17,7 @@ free tier**. No payment gateway is used.
 | Storefront | Home, Our Eggs, Cart, Checkout (no login), Payment, Order Confirmation, Contact & Support |
 | Checkout | Name, 10-digit Indian mobile number validation, nearest delivery hub selection before the map, delivery address with map pin (Google Maps current location / search / tap / drag, or keyless OpenStreetMap fallback), server-side road-distance check when the customer confirms the pin against the selected hub — green **Delivery Available**, red **Currently Outside Our Delivery Area** with a bulk-order WhatsApp contact option, or a fail-closed temporary error — detected address preview, delivery note; checkout stays disabled until a confirmed pin is inside the selected hub's radius |
 | Payment | Mobile → PhonePe / UPI deep links with the exact amount. Desktop → dynamically generated UPI QR (to the farm's UPI ID and exact amount). Customer submits the UPI / UTR reference; payment is **never** marked paid automatically |
-| Order tracking | Check order status at `/track` using the Order ID (`MGF-YYMMDD-XXXX`) — no login needed — or open the shareable order page; shows status progress (Pending → Confirmed → Preparing → Out for Delivery → Delivered, plus Cancelled), payment status separately, and the admin-assigned estimated delivery date (or a relevant pending message until it is assigned) |
+| Order tracking | Check order status at `/track` using the Order ID (`MGF-YYMMDD-XXXX`) — no login needed — or open the private order page; shows status progress (Pending → Confirmed → Preparing → Out for Delivery → Delivered, plus Cancelled), payment status separately, and the admin-assigned estimated delivery date (or a relevant pending message until it is assigned) |
 | Admin panel | `/admin` — secure email/password sign-in, Dashboard, Orders, Payments, Support, Products, Settings. Separate from customers |
 | Catalog & settings | Manage products, prices, pack sizes, availability, delivery areas / fee / estimate, configurable delivery hubs with coordinates, radius and an active toggle (add or remove hubs), business info, UPI ID and payee name, announcement bar, ordering pause |
 | New-order alerts | Instant notification to the farm owner when an order is placed — WhatsApp via the free CallMeBot API (tried first) with a free Telegram bot fallback |
@@ -39,8 +39,8 @@ free tier**. No payment gateway is used.
 
 ## Quick start (local demo mode — no Supabase needed)
 
-Demo mode stores everything in a local JSON file (`.data/demo-db.json`, auto-created and
-auto-seeded on first read, git-ignored). A `.env.local` with demo settings is already
+Demo mode stores everything in a local JSON file (`.data/demo-db.json`, created on first write and
+seeded automatically, git-ignored). A `.env.local` with demo settings is already
 present in this workspace; if you are starting from a clone, create one:
 
 ```bash
@@ -104,7 +104,9 @@ npm run start       # serve the production build
    then
    [`supabase/migrations/0003_order_hub_and_estimated_delivery.sql`](supabase/migrations/0003_order_hub_and_estimated_delivery.sql),
    then
-   [`supabase/migrations/0004_service_role_grants.sql`](supabase/migrations/0004_service_role_grants.sql)
+   [`supabase/migrations/0004_service_role_grants.sql`](supabase/migrations/0004_service_role_grants.sql), then
+   [0005_order_drafts_and_storefront.sql](supabase/migrations/0005_order_drafts_and_storefront.sql), then
+   [0006_payment_consistency.sql](supabase/migrations/0006_payment_consistency.sql)
    (or link the project and run `supabase db push`).
    - `0001_initial.sql` creates enums `order_status`, `payment_status`, `support_status`;
      tables `products`, `settings`, `orders`, `order_items`, `payments`, `support_queries`,
@@ -117,6 +119,7 @@ npm run start       # serve the production build
      and `estimated_delivery_date` columns to `orders`.
    - `0004_service_role_grants.sql` grants the server-only `service_role` DML access to
      the application tables; `anon` / `authenticated` remain deny-all.
+   - `0005` adds checkout drafts. `0006` prevents number reuse and records payment references atomically.
    - RLS is enabled on every table and all privileges are revoked from `anon` /
      `authenticated` with no policies — deny-all for browser clients; all reads/writes
      happen on the server with the secret key.
@@ -356,6 +359,8 @@ supabase/migrations/0001_initial.sql
 supabase/migrations/0002_delivery_checks.sql
 supabase/migrations/0003_order_hub_and_estimated_delivery.sql
 supabase/migrations/0004_service_role_grants.sql
+supabase/migrations/0005_order_drafts_and_storefront.sql
+supabase/migrations/0006_payment_consistency.sql
 scripts/create-admin.mjs
 public/images/             logo, hero, product photos, farm story photo
 ```
@@ -422,4 +427,10 @@ format, and all dates are displayed in IST (`Asia/Kolkata`).
 - Map tiles: © OpenStreetMap contributors (when the keyless fallback is active).
 - Logo and brand assets: Mana Godavari Farm.
 
-The checkout draft flow requires Supabase migration `0005_order_drafts_and_storefront.sql` before deploying the corresponding application changes. Existing orders without a submitted reference are hidden from the admin lists.
+Apply migrations through `0006_payment_consistency.sql` before deploying. Payment submission uses the new `record_payment_reference` function. Short order numbers show status only. Anyone with the full private order link can see delivery details and correct an unverified reference. Existing orders without a submitted reference are hidden from the admin lists.
+
+### Regression checks
+
+Run `node --test tests/requests.test.mjs` with Node 24 for request limits.
+Run [tests/payment.sql](tests/payment.sql) on a disposable PostgreSQL database with
+all migrations applied and Supabase roles present. It rolls back its fixtures.

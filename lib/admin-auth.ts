@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -42,7 +43,7 @@ function verifyDemoToken(token: string, secret: string): string | null {
   const payload = token.slice(0, separator);
   const signature = token.slice(separator + 1);
   const expected = createHmac("sha256", secret).update(payload).digest("base64url");
-  if (signature.length !== expected.length) return null;
+  if (Buffer.byteLength(signature) !== Buffer.byteLength(expected)) return null;
   if (!timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
 
   try {
@@ -98,11 +99,11 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   }
 }
 
-export async function requireAdmin(): Promise<AdminSession> {
+export const requireAdmin = cache(async (): Promise<AdminSession> => {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
   return session;
-}
+});
 
 export async function signInAdmin(
   emailInput: string,

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -15,6 +16,7 @@ import { formatDateTime, formatINR } from "@/lib/format";
 import { getDashboardStats } from "@/lib/orders";
 
 export default async function AdminDashboardPage() {
+  await requireAdmin();
   const stats = await getDashboardStats();
   const maxOrders = Math.max(1, ...stats.last7Days.map((day) => day.orders));
 

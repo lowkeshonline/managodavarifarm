@@ -1,3 +1,4 @@
+import { readJsonObject } from "@/lib/request-body";
 import { NextResponse } from "next/server";
 import {
   DeliveryCheckUnavailableError,
@@ -18,16 +19,11 @@ export async function POST(request: Request) {
     );
   }
 
-  if (Number(request.headers.get("content-length") ?? 0) > 20_000) {
-    return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const input = await readJsonObject(request, 20_000);
+  if (input.status !== 200) {
+    return NextResponse.json({ error: input.error }, { status: input.status });
   }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
-  }
+  const body = input.body;
 
   try {
     const order = await createOrder(body);

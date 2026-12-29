@@ -27,6 +27,7 @@ export interface InsertOrderInput {
 }
 
 export interface PaymentStatusUpdate {
+  expectedUpdatedAt: string;
   status: PaymentStatus;
   adminEmail: string;
   adminNote?: string;
@@ -71,7 +72,7 @@ export interface Store {
   submitPaymentReference(
     orderId: string,
     reference: string,
-  ): Promise<OrderWithDetails | null>;
+  ): Promise<"created" | "updated" | "unchanged" | "missing" | "closed">;
   updatePaymentStatus(
     orderId: string,
     update: PaymentStatusUpdate,

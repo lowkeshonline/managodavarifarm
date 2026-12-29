@@ -1,5 +1,5 @@
 import "server-only";
-import { OrderNumberConflictError } from "@/lib/errors";
+import { OrderNumberConflictError, OrderStateError } from "@/lib/errors";
 import { DEFAULT_SETTINGS } from "@/lib/seed";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import type {
@@ -221,6 +221,33 @@ function fail(context: string, error: { message: string }): never {
   throw new Error(`${context} failed.`);
 }
 
+// Continue below the last row so new arrivals do not shift page boundaries.
+async function readHistory<T extends { created_at: string; id: string }>(
+  table: "orders" | "support_queries",
+  columns: string,
+): Promise<T[]> {
+  const supabase = createAdminSupabase();
+  const rows: T[] = [];
+  let total: number | null = null;
+  for (;;) {
+    let query = supabase.from(table)
+      .select(columns, rows.length ? {} : { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(500);
+    const last = rows.at(-1);
+    if (last) {
+      query = query.or(`created_at.lt.${last.created_at},and(created_at.eq.${last.created_at},id.lt.${last.id})`);
+    }
+    const { data, count, error } = await query;
+    if (error) fail(table, error);
+    if (!data?.length) return rows;
+    rows.push(...(data as unknown as T[]));
+    total ??= count;
+    if (total !== null && rows.length >= total) return rows;
+  }
+}
+
 const ORDER_WITH_RELATIONS = "*, order_items(*), payments(*)";
 
 export const supabaseStore: Store = {
@@ -356,17 +383,20 @@ export const supabaseStore: Store = {
       .eq("order_number", orderNumber)
       .maybeSingle();
     if (error) fail("getOrderByNumber", error);
-    return data ? mapOrderWithDetails(data as OrderRowWithRelations) : null;
+    if (data) return mapOrderWithDetails(data as OrderRowWithRelations);
+    const { data: draft, error: draftError } = await supabase
+      .from("order_drafts").select("payload").eq("order_number", orderNumber).maybeSingle();
+    if (draftError) fail("getOrderDraftByNumber", draftError);
+    if (!draft) return null;
+    const payload = draft.payload as InsertOrderInput;
+    return { ...payload.order, items: payload.items, payment: payload.payment };
   },
 
   async listOrders() {
-    const supabase = createAdminSupabase();
-    const { data, error } = await supabase
-      .from("orders")
-      .select(ORDER_WITH_RELATIONS)
-      .order("created_at", { ascending: false });
-    if (error) fail("listOrders", error);
-    return ((data ?? []) as OrderRowWithRelations[]).map(mapOrderWithDetails).filter((order) => ["paid", "refunded"].includes(order.paymentStatus) || Boolean(order.payment?.transactionRef));
+    const rows = await readHistory<OrderRowWithRelations>("orders", ORDER_WITH_RELATIONS);
+    return rows.map(mapOrderWithDetails).filter((order) =>
+      ["paid", "refunded"].includes(order.paymentStatus) || Boolean(order.payment?.transactionRef),
+    );
   },
 
   async updateOrderStatus(id, status) {
@@ -390,33 +420,21 @@ export const supabaseStore: Store = {
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId)
+      .eq("payment_status", "paid")
       .select("id");
     if (error) fail("updateEstimatedDeliveryDate", error);
-    if (!data || data.length === 0) return null;
+    if (!data?.length) throw new OrderStateError("Refresh and check the payment before scheduling delivery.");
     return supabaseStore.getOrder(orderId);
   },
 
   async submitPaymentReference(orderId, reference) {
     const supabase = createAdminSupabase();
-    const { error: promoteError } = await supabase.rpc("submit_order_draft", { draft_id: orderId, reference });
-    if (promoteError) fail("submitOrderDraft", promoteError);
-    const now = new Date().toISOString();
-    const { data, error } = await supabase
-      .from("payments")
-      .update({
-        transaction_ref: reference,
-        status: "awaiting_verification",
-        updated_at: now,
-      })
-      .eq("order_id", orderId)
-      .in("status", ["pending", "awaiting_verification", "failed"])
-      .select("id");
-    if (error) fail("submitPaymentReference", error);
-    if (!data || data.length === 0) {
-      return supabaseStore.getOrder(orderId);
-    }
-    // The DB trigger syncs orders.payment_status; return the fresh order.
-    return supabaseStore.getOrder(orderId);
+    const { data, error } = await supabase.rpc("record_payment_reference", {
+      target_id: orderId,
+      new_reference: reference,
+    });
+    if (error) fail("recordPaymentReference", error);
+    return data;
   },
 
   async updatePaymentStatus(orderId, update: PaymentStatusUpdate) {
@@ -447,10 +465,11 @@ export const supabaseStore: Store = {
     const { data, error } = await supabase
       .from("payments")
       .update(patch)
+      .eq("updated_at", update.expectedUpdatedAt)
       .eq("order_id", orderId)
       .select("id");
     if (error) fail("updatePaymentStatus", error);
-    if (!data || data.length === 0) return null;
+    if (!data?.length) throw new OrderStateError("Payment changed. Refresh and review it again.");
     return supabaseStore.getOrder(orderId);
   },
 
@@ -471,13 +490,7 @@ export const supabaseStore: Store = {
   },
 
   async listSupportQueries() {
-    const supabase = createAdminSupabase();
-    const { data, error } = await supabase
-      .from("support_queries")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) fail("listSupportQueries", error);
-    return ((data ?? []) as SupportRow[]).map(mapSupport);
+    return (await readHistory<SupportRow>("support_queries", "*")).map(mapSupport);
   },
 
   async updateSupportQuery(id, update: SupportUpdate) {

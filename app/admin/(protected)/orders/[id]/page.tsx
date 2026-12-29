@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -22,6 +23,7 @@ interface AdminOrderDetailPageProps {
 }
 
 export default async function AdminOrderDetailPage({ params }: AdminOrderDetailPageProps) {
+  await requireAdmin();
   const { id } = await params;
   const order = await getOrderById(id);
   if (!order) notFound();
@@ -174,6 +176,7 @@ export default async function AdminOrderDetailPage({ params }: AdminOrderDetailP
 
             {payment ? (
               <PaymentActions
+                updatedAt={payment.updatedAt}
                 orderId={order.id}
                 status={paymentStatus}
                 note={payment.adminNote}

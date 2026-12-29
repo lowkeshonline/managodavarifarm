@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, Search } from "lucide-react";
@@ -17,6 +18,7 @@ function first(value: string | string[] | undefined): string {
 }
 
 export default async function AdminOrdersPage({ searchParams }: OrdersPageProps) {
+  await requireAdmin();
   const query = await searchParams;
   const rawStatus = first(query.status);
   const status: OrderStatus | "all" = (ORDER_STATUSES as readonly string[]).includes(rawStatus)

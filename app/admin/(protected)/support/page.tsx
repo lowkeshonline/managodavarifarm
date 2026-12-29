@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown, MessageSquare, Phone, User } from "lucide-react";
@@ -14,6 +15,7 @@ interface SupportAdminPageProps {
 }
 
 export default async function AdminSupportPage({ searchParams }: SupportAdminPageProps) {
+  await requireAdmin();
   const query = await searchParams;
   const rawStatus = typeof query.status === "string" ? query.status : "";
   const status: SupportStatus | "all" = (SUPPORT_STATUSES as readonly string[]).includes(rawStatus)

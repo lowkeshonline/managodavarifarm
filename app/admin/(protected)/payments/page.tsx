@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CreditCard, Hourglass, IndianRupee, TriangleAlert } from "lucide-react";
@@ -23,6 +24,7 @@ const TABS: Array<{ key: PaymentStatus | "all"; label: string }> = [
 ];
 
 export default async function AdminPaymentsPage({ searchParams }: PaymentsPageProps) {
+  await requireAdmin();
   const query = await searchParams;
   const rawStatus = typeof query.status === "string" ? query.status : "";
   const status: PaymentStatus | "all" = (PAYMENT_STATUSES as readonly string[]).includes(rawStatus)
@@ -202,7 +204,7 @@ export default async function AdminPaymentsPage({ searchParams }: PaymentsPagePr
                         ) : null}
                       </td>
                       <td>
-                        <PaymentActions orderId={order.id} status={payment.status} compact />
+                        <PaymentActions updatedAt={payment.updatedAt} orderId={order.id} status={payment.status} compact />
                       </td>
                     </tr>
                   );

@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import type { Metadata } from "next";
 import { SettingsForm } from "@/components/admin/SettingsForm";
 import { getStore } from "@/lib/store";
@@ -5,6 +6,7 @@ import { getStore } from "@/lib/store";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function AdminSettingsPage() {
+  await requireAdmin();
   const settings = await getStore().getSettings();
 
   return (

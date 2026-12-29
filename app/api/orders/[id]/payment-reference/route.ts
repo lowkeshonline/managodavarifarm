@@ -1,3 +1,4 @@
+import { readJsonObject } from "@/lib/request-body";
 import { NextResponse, after } from "next/server";
 import {
   OrderNotFoundError,
@@ -28,20 +29,15 @@ export async function POST(
     );
   }
 
-  if (Number(request.headers.get("content-length") ?? 0) > 5_000) {
-    return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const input = await readJsonObject(request, 5_000);
+  if (input.status !== 200) {
+    return NextResponse.json({ error: input.error }, { status: input.status });
   }
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
-  }
+  const body = input.body;
 
   try {
-    const order = await submitPaymentReference(id, body);
-    after(async () => {
+    const { order, notify } = await submitPaymentReference(id, body);
+    if (notify) after(async () => {
       try {
         await notifyNewOrder(order);
       } catch (error) {

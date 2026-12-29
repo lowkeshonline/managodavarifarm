@@ -125,7 +125,8 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   const justSubmitted = query.submitted === "1";
   const banner = getBanner(order.orderStatus, paymentStatus, justSubmitted, order.orderNumber);
   const needsPayment =
-    paymentStatus === "pending" || paymentStatus === "failed" || paymentStatus === "awaiting_verification";
+    order.orderStatus !== "cancelled" &&
+    (paymentStatus === "pending" || paymentStatus === "failed" || paymentStatus === "awaiting_verification");
   const awaitingVerification = paymentStatus === "awaiting_verification";
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${order.latitude},${order.longitude}`;

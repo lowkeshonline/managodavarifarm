@@ -1,3 +1,4 @@
+import { readJsonObject } from "@/lib/request-body";
 import { NextResponse } from "next/server";
 import { checkDeliveryEligibility } from "@/lib/delivery-check";
 import { DELIVERY_CHECK_UNAVAILABLE_MESSAGE } from "@/lib/delivery-zones";
@@ -44,27 +45,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-    return errorResponse("Request is too large.", 413);
+  const input = await readJsonObject(request, MAX_BODY_BYTES);
+  if (input.status !== 200) {
+    return errorResponse(input.error, input.status);
   }
-
-  let rawBody: string;
-  try {
-    rawBody = await request.text();
-  } catch {
-    return errorResponse("Invalid request.", 400);
-  }
-  if (rawBody.length > MAX_BODY_BYTES) {
-    return errorResponse("Request is too large.", 413);
-  }
-
-  let body: unknown;
-  try {
-    body = JSON.parse(rawBody);
-  } catch {
-    return errorResponse("Invalid request.", 400);
-  }
+  const body = input.body;
 
   const parsed = deliveryCheckInputSchema.safeParse(body);
   if (!parsed.success) {

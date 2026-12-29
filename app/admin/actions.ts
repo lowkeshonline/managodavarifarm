@@ -158,7 +158,8 @@ export async function updatePaymentStatusAction(
       orderId,
       status,
       adminEmail: admin.email,
-      adminNote,
+      expectedUpdatedAt: text(formData, "expectedUpdatedAt"),
+      adminNote: formData.has("adminNote") ? adminNote : undefined,
     });
     revalidateOrder(orderId);
     const messages: Record<string, string> = {

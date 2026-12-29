@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
 import {
   ClipboardList,
   CreditCard,
@@ -19,6 +20,16 @@ import {
 } from "lucide-react";
 import { signOutAction } from "@/app/admin/actions";
 import { cn } from "@/lib/format";
+
+function SignOutButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className="admin-side-btn admin-side-btn-danger" disabled={pending}>
+      <LogOut size={16} aria-hidden="true" />
+      {pending ? "Signing out…" : "Sign out"}
+    </button>
+  );
+}
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", Icon: LayoutDashboard, exact: true },
@@ -115,10 +126,7 @@ export function AdminShell({ email, demoMode, children }: AdminShellProps) {
           </Link>
 
           <form action={signOutAction}>
-            <button type="submit" className="admin-side-btn admin-side-btn-danger">
-              <LogOut size={16} aria-hidden="true" />
-              Sign out
-            </button>
+            <SignOutButton />
           </form>
         </div>
       </aside>

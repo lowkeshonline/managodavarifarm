@@ -1,3 +1,4 @@
+import { readJsonObject } from "@/lib/request-body";
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientKey } from "@/lib/rate-limit";
 import { getStore } from "@/lib/store";
@@ -14,16 +15,11 @@ export async function POST(request: Request) {
     );
   }
 
-  if (Number(request.headers.get("content-length") ?? 0) > 12_000) {
-    return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+  const input = await readJsonObject(request, 12_000);
+  if (input.status !== 200) {
+    return NextResponse.json({ error: input.error }, { status: input.status });
   }
-
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
-  }
+  const body = input.body;
 
   // Honeypot field: real customers never see or fill this.
   if (typeof body.website === "string" && body.website.trim() !== "") {

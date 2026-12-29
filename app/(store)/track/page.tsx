@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { OrderProgress } from "@/components/order/OrderProgress";
 import { ArrowRight, PackageSearch, Search, ShieldCheck } from "lucide-react";
-import { cn } from "@/lib/format";
+import { cn, formatDateKey, PAYMENT_STATUS_LABELS } from "@/lib/format";
 import { getOrderByReference } from "@/lib/orders";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const metadata: Metadata = {
+  robots: { index: false, follow: false },
   title: "Track Your Order",
   description:
     "Check the status of your Mana Godavari Farm order using your Order ID — no account or login needed.",
@@ -21,6 +22,7 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
   const query = await searchParams;
   const rawValue = typeof query.order === "string" ? query.order : "";
   const submitted = rawValue.trim().slice(0, 64);
+  let order = null;
   let error: string | null = null;
 
   if (query.order !== undefined) {
@@ -35,12 +37,10 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
       if (!limit.allowed) {
         error = "Too many order lookups. Please wait a few minutes and try again.";
       } else {
-        const order = await getOrderByReference(submitted);
+        order = await getOrderByReference(submitted);
         if (!order) {
           error =
             "We couldn't find an order with that ID. Please check the Order ID from your confirmation page and try again.";
-        } else {
-          redirect(`/order/${order.id}`);
         }
       }
     }
@@ -72,6 +72,20 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
                 Your Order ID looks like <strong>MGF-261223-AB12</strong> and is shown on
                 your payment screen and order confirmation.
               </p>
+
+              {order && (
+                <div role="status">
+                  <h3>{order.orderNumber}</h3>
+                  <OrderProgress status={order.orderStatus} />
+                  <p>Payment · {PAYMENT_STATUS_LABELS[order.paymentStatus]}</p>
+                  {order.orderStatus !== "cancelled" && order.paymentStatus === "paid" && (
+                    <p>{order.estimatedDeliveryDate
+                      ? `Estimated delivery · ${formatDateKey(order.estimatedDeliveryDate)}`
+                      : "Delivery date pending"}</p>
+                  )}
+                  <p className="field-help">Use your private confirmation link for full details and payment changes.</p>
+                </div>
+              )}
 
               <form action="/track" method="get" className="track-form">
                 {error ? (

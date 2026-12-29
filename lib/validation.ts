@@ -162,8 +162,8 @@ export const adminLoginSchema = z.object({
 });
 
 export const geoReverseSchema = z.object({
-  lat: z.coerce.number().finite().min(-90).max(90),
-  lng: z.coerce.number().finite().min(-180).max(180),
+  lat: z.string().trim().min(1).pipe(z.coerce.number<string>().finite().min(-90).max(90)),
+  lng: z.string().trim().min(1).pipe(z.coerce.number<string>().finite().min(-180).max(180)),
 });
 
 export const geoSearchSchema = z.object({
@@ -273,6 +273,7 @@ export const orderStatusUpdateSchema = z.object({
 });
 
 export const paymentStatusUpdateSchema = z.object({
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
   orderId: z.string().trim().min(1),
   status: z.enum(PAYMENT_STATUSES),
   adminNote: z.string().trim().max(300, "Note is too long.").optional(),

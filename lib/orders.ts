@@ -200,50 +200,41 @@ export async function getOrderById(id: string): Promise<OrderWithDetails | null>
  * Customer-facing lookup without login: accepts either the human-readable
  * order number (MGF-YYMMDD-XXXX, dashes optional) or an order UUID.
  */
-export async function getOrderByReference(
-  rawReference: string,
-): Promise<OrderWithDetails | null> {
+export async function getOrderByReference(rawReference: string) {
   const cleaned = rawReference.replace(/\s+/g, "");
-  if (!cleaned) return null;
+  const compact = cleaned.toUpperCase().replaceAll("-", "");
+  const uuid = isUuid(cleaned);
+  if (!uuid && !/^MGF\d{6}[A-Z0-9]{4}$/.test(compact)) return null;
 
   const store = getStore();
-  if (isUuid(cleaned)) return store.getOrder(cleaned.toLowerCase());
+  const order = uuid
+    ? await store.getOrder(cleaned.toLowerCase())
+    : await store.getOrderByNumber(`MGF-${compact.slice(3, 9)}-${compact.slice(9)}`);
+  if (!order) return null;
 
-  const compact = cleaned.toUpperCase().replaceAll("-", "");
-  if (!/^MGF\d{6}[A-Z0-9]{4}$/.test(compact)) return null;
-  const orderNumber = `MGF-${compact.slice(3, 9)}-${compact.slice(9)}`;
-  return store.getOrderByNumber(orderNumber);
+  // A short tracking number must never grant the private order link or payment access.
+  const { orderNumber, orderStatus, paymentStatus, estimatedDeliveryDate } = order;
+  return { orderNumber, orderStatus, paymentStatus, estimatedDeliveryDate };
 }
 
 /** Customer submits a UTR/reference after paying. Never marks the payment as paid. */
 export async function submitPaymentReference(
   orderId: string,
   rawInput: unknown,
-): Promise<OrderWithDetails> {
+): Promise<{ order: OrderWithDetails; notify: boolean }> {
   if (!isUuid(orderId)) throw new OrderNotFoundError();
   const parsed = paymentReferenceSchema.safeParse(rawInput);
   if (!parsed.success) throw new OrderValidationError(firstIssue(parsed.error));
 
   const store = getStore();
+  const result = await store.submitPaymentReference(orderId, parsed.data.reference.toUpperCase());
+  if (result === "missing") throw new OrderNotFoundError();
+  if (result === "closed") {
+    throw new OrderStateError("This order is cancelled or its payment has already been reviewed.");
+  }
   const order = await store.getOrder(orderId);
   if (!order) throw new OrderNotFoundError();
-  if (!order.payment) {
-    throw new OrderStateError("Payment details are missing for this order. Please contact us.");
-  }
-  if (order.orderStatus === "cancelled") {
-    throw new OrderStateError("This order was cancelled. Please contact us for help.");
-  }
-  if (order.payment.status === "paid" || order.payment.status === "refunded") {
-    throw new OrderStateError("This payment has already been reviewed. No changes are needed.");
-  }
-
-  const reference = parsed.data.reference.toUpperCase();
-  const updated = await store.submitPaymentReference(orderId, reference);
-  if (!updated) throw new OrderNotFoundError();
-  if (updated.payment?.status === "paid") {
-    throw new OrderStateError("This payment has already been verified.");
-  }
-  return updated;
+  return { order, notify: result === "created" || result === "updated" };
 }
 
 export async function setOrderStatus(
@@ -261,10 +252,12 @@ export async function setOrderStatus(
 export async function setPaymentStatus(input: {
   orderId: string;
   status: string;
+  expectedUpdatedAt: string;
   adminEmail: string;
   adminNote?: string;
 }): Promise<OrderWithDetails> {
   const parsed = paymentStatusUpdateSchema.safeParse({
+    expectedUpdatedAt: input.expectedUpdatedAt,
     orderId: input.orderId,
     status: input.status,
     adminNote: input.adminNote,
@@ -272,6 +265,7 @@ export async function setPaymentStatus(input: {
   if (!parsed.success) throw new OrderValidationError(firstIssue(parsed.error));
   if (!isUuid(parsed.data.orderId)) throw new OrderNotFoundError();
   const updated = await getStore().updatePaymentStatus(parsed.data.orderId, {
+    expectedUpdatedAt: parsed.data.expectedUpdatedAt,
     status: parsed.data.status,
     adminEmail: input.adminEmail,
     adminNote: parsed.data.adminNote,

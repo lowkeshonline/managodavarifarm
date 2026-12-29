@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/admin-auth";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ChevronDown, Egg } from "lucide-react";
@@ -9,6 +10,7 @@ import { getStore } from "@/lib/store";
 export const metadata: Metadata = { title: "Products" };
 
 export default async function AdminProductsPage() {
+  await requireAdmin();
   const products = await getStore().listProducts();
   const activeCount = products.filter((product) => product.isActive).length;
 

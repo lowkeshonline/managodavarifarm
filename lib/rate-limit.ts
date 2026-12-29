@@ -10,8 +10,11 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 const MAX_BUCKETS = 5000;
 
+let nextCleanup = 0;
+
 function cleanup(now: number): void {
-  if (buckets.size < MAX_BUCKETS) return;
+  if (buckets.size < MAX_BUCKETS || now < nextCleanup) return;
+  nextCleanup = now + 1000;
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);
   }
@@ -33,6 +36,10 @@ export function checkRateLimit(
 ): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
   cleanup(now);
+  // At capacity, share a bucket per endpoint until expired entries are freed.
+  if (buckets.size >= MAX_BUCKETS && !buckets.has(key)) {
+    key = `overflow:${key.split(":", 1)[0]}:${windowMs}`;
+  }
   const existing = buckets.get(key);
   if (!existing || existing.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });

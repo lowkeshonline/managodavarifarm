@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { OrderNumberConflictError } from "@/lib/errors";
+import { OrderNumberConflictError, OrderStateError } from "@/lib/errors";
 import { DEFAULT_SETTINGS, SEED_PRODUCTS } from "@/lib/seed";
 import type {
   Order,
@@ -89,9 +89,7 @@ async function readDb(): Promise<DemoDb> {
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      const seeded = seedDb();
-      await writeDb(seeded);
-      return seeded;
+      return seedDb();
     }
     throw error;
   }
@@ -183,7 +181,9 @@ export const demoStore: Store = {
   async getOrderByNumber(orderNumber) {
     const db = await readDb();
     const order = db.orders.find((entry) => entry.orderNumber === orderNumber);
-    return order ? joinOrder(db, order) : null;
+    if (order) return joinOrder(db, order);
+    const draft = db.orderDrafts.find((entry) => entry.order.orderNumber === orderNumber);
+    return draft ? { ...draft.order, items: draft.items, payment: draft.payment } : null;
   },
 
   async listOrders() {
@@ -215,17 +215,20 @@ export const demoStore: Store = {
       }
       const order = db.orders.find((entry) => entry.id === orderId);
       const payment = db.payments.find((entry) => entry.orderId === orderId);
-      if (!order || !payment) return null;
-      if (payment.status === "paid" || payment.status === "refunded") {
-        return joinOrder(db, order);
+      if (!order || !payment) return "missing" as const;
+      if (order.orderStatus === "cancelled" || payment.status === "paid" || payment.status === "refunded") {
+        return "closed" as const;
       }
-      const now = new Date().toISOString();
+      if (payment.status === "awaiting_verification" && payment.transactionRef === reference) {
+        return "unchanged" as const;
+      }
+      const now = new Date(Math.max(Date.now(), Date.parse(payment.updatedAt) + 1)).toISOString();
       payment.transactionRef = reference;
       payment.status = "awaiting_verification";
       payment.updatedAt = now;
       order.paymentStatus = "awaiting_verification";
       order.updatedAt = now;
-      return joinOrder(db, order);
+      return draftIndex === -1 ? "updated" as const : "created" as const;
     });
   },
 
@@ -234,7 +237,10 @@ export const demoStore: Store = {
       const order = db.orders.find((entry) => entry.id === orderId);
       const payment = db.payments.find((entry) => entry.orderId === orderId);
       if (!order || !payment) return null;
-      const now = new Date().toISOString();
+      const now = new Date(Math.max(Date.now(), Date.parse(payment.updatedAt) + 1)).toISOString();
+      if (payment.updatedAt !== update.expectedUpdatedAt) {
+        throw new OrderStateError("Payment changed. Refresh and review it again.");
+      }
       payment.status = update.status;
       payment.verifiedBy = update.adminEmail;
       if (update.status === "paid") {
@@ -256,6 +262,9 @@ export const demoStore: Store = {
     return mutate((db) => {
       const order = db.orders.find((entry) => entry.id === orderId);
       if (!order) return null;
+      if (order.paymentStatus !== "paid") {
+        throw new OrderStateError("Refresh and check the payment before scheduling delivery.");
+      }
       order.estimatedDeliveryDate = estimatedDeliveryDate;
       order.updatedAt = new Date().toISOString();
       return joinOrder(db, order);

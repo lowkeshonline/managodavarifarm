@@ -16,6 +16,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: { httpOnly: true, sameSite: "lax", secure: process.env.VERCEL === "1" },
     cookies: {
       getAll() {
         return request.cookies.getAll();

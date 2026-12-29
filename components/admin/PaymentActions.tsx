@@ -59,6 +59,7 @@ function buttonsFor(status: PaymentStatus): PaymentButton[] {
 }
 
 interface PaymentActionsProps {
+  updatedAt: string;
   orderId: string;
   status: PaymentStatus;
   note?: string | null;
@@ -66,6 +67,7 @@ interface PaymentActionsProps {
 }
 
 export function PaymentActions({
+  updatedAt,
   orderId,
   status,
   note,
@@ -79,6 +81,7 @@ export function PaymentActions({
 
   return (
     <form action={formAction} className={cn("admin-pay-actions", compact && "is-compact")}>
+      <input type="hidden" name="expectedUpdatedAt" value={updatedAt} />
       <input type="hidden" name="orderId" value={orderId} />
 
       {!compact ? (
