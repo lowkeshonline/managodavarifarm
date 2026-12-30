@@ -1541,6 +1541,64 @@ td.admin-cell-sub {
   margin: 0;
 }
 
+.admin-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 30, 20, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.admin-confirm-card {
+  width: min(440px, 100%);
+  padding: 22px;
+  border-radius: 20px;
+  border: 1px solid var(--admin-line);
+  background: var(--admin-surface);
+  box-shadow: 0 24px 60px -20px rgba(10, 25, 14, 0.6);
+}
+
+.admin-confirm-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--red-bg);
+  border: 1px solid var(--red-line);
+  color: var(--red);
+}
+
+.admin-confirm-card h2 {
+  color: var(--admin-ink);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.admin-confirm-card p {
+  margin-top: 8px;
+  color: var(--admin-muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.admin-confirm-card .admin-alert {
+  margin-top: 12px;
+}
+
+.admin-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
 .admin-inline-form {
   display: flex;
   flex-direction: column;
