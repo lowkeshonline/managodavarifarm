@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { Info, QrCode, ShieldCheck, Smartphone } from "lucide-react";
@@ -17,15 +16,13 @@ import {
 } from "@/lib/format";
 import { getOrderById } from "@/lib/orders";
 import { getStore } from "@/lib/store";
-import { buildPhonePeUri, buildUpiUri } from "@/lib/upi";
+import { buildUpiUri } from "@/lib/upi";
 
 export const metadata: Metadata = {
   title: "Pay for Your Order",
   description: "Pay for your Mana Godavari Farm order securely via UPI or PhonePe.",
   robots: { index: false, follow: false },
 };
-
-const MOBILE_UA_PATTERN = /Android|iPhone|iPad|iPod|Windows Phone|IEMobile|Opera Mini|Mobile/i;
 
 interface PayPageProps {
   params: Promise<{ id: string }>;
@@ -44,9 +41,7 @@ export default async function PayOrderPage({ params }: PayPageProps) {
   }
 
   const store = getStore();
-  const [settings, headerList] = await Promise.all([store.getSettings(), headers()]);
-  const userAgent = headerList.get("user-agent") ?? "";
-  const isMobile = MOBILE_UA_PATTERN.test(userAgent);
+  const settings = await store.getSettings();
   const demoMode = isDemoMode();
 
   const upiId = payment?.upiId || settings.upiId;
@@ -58,7 +53,6 @@ export default async function PayOrderPage({ params }: PayPageProps) {
     note: order.orderNumber,
   };
   const upiUri = buildUpiUri(upiParams);
-  const phonePeUri = buildPhonePeUri(upiParams);
 
   const qrDataUrl = await QRCode.toDataURL(upiUri, {
     errorCorrectionLevel: "M",
@@ -115,133 +109,85 @@ export default async function PayOrderPage({ params }: PayPageProps) {
               </span>
             </section>
 
-            {isMobile ? (
-              <section className="pay-card" aria-labelledby="pay-mobile-heading">
-                <div className="pay-card-head">
-                  <span className="pay-icon" aria-hidden="true">
-                    <Smartphone size={20} />
-                  </span>
-                  <div>
-                    <h2 id="pay-mobile-heading">Pay with PhonePe or any UPI app</h2>
-                    <p>
-                      Tap a button below — the payee and exact amount are filled in for you.
-                    </p>
-                  </div>
+            <section className="pay-card" aria-labelledby="pay-qr-heading">
+              <div className="pay-card-head">
+                <span className="pay-icon" aria-hidden="true">
+                  <QrCode size={20} />
+                </span>
+                <div>
+                  <h2 id="pay-qr-heading">Scan the QR to pay</h2>
+                  <p>
+                    Open PhonePe, Google Pay, Paytm, BHIM or any UPI app, tap Scan and point
+                    at the code. On this phone, save the QR below and scan it from your
+                    gallery.
+                  </p>
                 </div>
+              </div>
 
-                <div className="pay-app-actions">
-                  <a href={phonePeUri} className="btn btn-primary btn-block btn-lg">
-                    Pay {amountLabel} with PhonePe
+              <div className="pay-qr-layout">
+                <div className="pay-qr-box">
+                  <Image
+                    src={qrDataUrl}
+                    alt={`UPI QR code to pay ${amountLabel} to ${payeeName}`}
+                    width={480}
+                    height={480}
+                    unoptimized
+                    className="pay-qr-img"
+                    priority
+                  />
+                  <span className="pay-qr-amount">{amountLabel}</span>
+                  <a
+                    href={qrDataUrl}
+                    download="mana-godavari-farm-upi-qr.png"
+                    className="pay-qr-save"
+                  >
+                    Save QR code
                   </a>
-                  <a href={upiUri} className="btn btn-outline btn-block btn-lg">
-                    Open in another UPI app
-                  </a>
                 </div>
 
-                <div className="pay-upi-row">
-                  <div>
-                    <span className="pay-label">UPI ID</span>
-                    <strong className="pay-upi-id">{upiId}</strong>
-                  </div>
-                  <CopyButton value={upiId} label="Copy UPI ID" />
-                </div>
-
-                <p className="field-help">
-                  Before paying, check that your app shows <strong>{payeeName}</strong> and{" "}
-                  <strong>{amountLabel}</strong>. Paying on a computer instead? Open this page
-                  there to scan the QR code.
-                </p>
-
-                <details className="pay-qr-details">
-                  <summary>
-                    <QrCode size={16} aria-hidden="true" />
-                    Or scan the QR code
-                  </summary>
-                  <div className="pay-qr-box pay-qr-box-small">
-                    <Image
-                      src={qrDataUrl}
-                      alt={`UPI QR code to pay ${amountLabel} to ${payeeName}`}
-                      width={480}
-                      height={480}
-                      unoptimized
-                      className="pay-qr-img"
-                    />
-                  </div>
-                </details>
-              </section>
-            ) : (
-              <section className="pay-card" aria-labelledby="pay-qr-heading">
-                <div className="pay-card-head">
-                  <span className="pay-icon" aria-hidden="true">
-                    <QrCode size={20} />
-                  </span>
-                  <div>
-                    <h2 id="pay-qr-heading">Scan the QR to pay</h2>
-                    <p>
-                      Open PhonePe, Google Pay, Paytm, BHIM or any UPI app, tap Scan and point
-                      at the code.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pay-qr-layout">
-                  <div className="pay-qr-box">
-                    <Image
-                      src={qrDataUrl}
-                      alt={`UPI QR code to pay ${amountLabel} to ${payeeName}`}
-                      width={480}
-                      height={480}
-                      unoptimized
-                      className="pay-qr-img"
-                      priority
-                    />
-                    <span className="pay-qr-amount">{amountLabel}</span>
-                  </div>
-
-                  <div className="pay-qr-info">
-                    <ol className="pay-steps">
-                      <li>
-                        <span className="pay-step-num" aria-hidden="true">
-                          1
-                        </span>
-                        <div>
-                          <strong>Scan with any UPI app</strong>
-                          <p>The exact amount and payee are built into this QR code.</p>
-                        </div>
-                      </li>
-                      <li>
-                        <span className="pay-step-num" aria-hidden="true">
-                          2
-                        </span>
-                        <div>
-                          <strong>Check the details</strong>
-                          <p>
-                            Pay <strong>{amountLabel}</strong> to <strong>{payeeName}</strong>.
-                          </p>
-                        </div>
-                      </li>
-                      <li>
-                        <span className="pay-step-num" aria-hidden="true">
-                          3
-                        </span>
-                        <div>
-                          <strong>Submit your UTR below</strong>
-                          <p>Enter the reference number from your payment app.</p>
-                        </div>
-                      </li>
-                    </ol>
-
-                    <div className="pay-upi-row">
+                <div className="pay-qr-info">
+                  <ol className="pay-steps">
+                    <li>
+                      <span className="pay-step-num" aria-hidden="true">
+                        1
+                      </span>
                       <div>
-                        <span className="pay-label">UPI ID</span>
-                        <strong className="pay-upi-id">{upiId}</strong>
+                        <strong>Scan with any UPI app</strong>
+                        <p>The exact amount and payee are built into this QR code.</p>
                       </div>
-                      <CopyButton value={upiId} label="Copy UPI ID" />
+                    </li>
+                    <li>
+                      <span className="pay-step-num" aria-hidden="true">
+                        2
+                      </span>
+                      <div>
+                        <strong>Check the details</strong>
+                        <p>
+                          Pay <strong>{amountLabel}</strong> to <strong>{payeeName}</strong>.
+                        </p>
+                      </div>
+                    </li>
+                    <li>
+                      <span className="pay-step-num" aria-hidden="true">
+                        3
+                      </span>
+                      <div>
+                        <strong>Submit your UTR below</strong>
+                        <p>Enter the reference number from your payment app.</p>
+                      </div>
+                    </li>
+                  </ol>
+
+                  <div className="pay-upi-row">
+                    <div>
+                      <span className="pay-label">UPI ID</span>
+                      <strong className="pay-upi-id">{upiId}</strong>
                     </div>
+                    <CopyButton value={upiId} label="Copy UPI ID" />
                   </div>
                 </div>
-              </section>
-            )}
+              </div>
+            </section>
 
             <section className="pay-card" aria-labelledby="pay-utr-heading">
               <div className="pay-card-head">

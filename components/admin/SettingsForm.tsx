@@ -550,7 +550,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
         <div className="admin-card-head">
           <div>
             <h2 id="settings-upi-title">UPI payment details</h2>
-            <p>Used to build the payment QR code and PhonePe / UPI links on the payment page.</p>
+            <p>Used to build the payment QR code on the payment page.</p>
           </div>
         </div>
         <div className="admin-note-bar admin-note-bar-warning">

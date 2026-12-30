@@ -63,7 +63,7 @@ const STEPS = [
   },
   {
     title: "Pay via UPI",
-    text: "Scan the QR on desktop or open PhonePe / UPI on mobile. We verify every payment.",
+    text: "Scan the QR or pay our UPI ID from any UPI app. We verify every payment.",
     Icon: QrCode,
   },
 ] as const;

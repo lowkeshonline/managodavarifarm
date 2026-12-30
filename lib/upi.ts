@@ -27,8 +27,3 @@ function buildQuery(params: UpiPaymentParams): string {
 export function buildUpiUri(params: UpiPaymentParams): string {
   return `upi://pay?${buildQuery(params)}`;
 }
-
-/** PhonePe app deep link using the same exact amount. */
-export function buildPhonePeUri(params: UpiPaymentParams): string {
-  return `phonepe://pay?${buildQuery(params)}`;
-}

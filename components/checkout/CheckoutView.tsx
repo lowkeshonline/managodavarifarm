@@ -1009,7 +1009,7 @@ export function CheckoutView({
                 </span>
                 <div>
                   <strong>Pay via UPI / PhonePe</strong>
-                  <span>You&apos;ll get a QR code or PhonePe button on the next step.</span>
+                  <span>You&apos;ll get a QR code to scan on the next step.</span>
                 </div>
               </div>
 

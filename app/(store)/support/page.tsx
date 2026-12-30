@@ -33,7 +33,7 @@ export default async function SupportPage({ searchParams }: SupportPageProps) {
     {
       question: "How do I pay for my order?",
       answer:
-        "After checkout you'll land on a payment page. On a mobile phone, tap the PhonePe button or open any UPI app — the farm's UPI ID and the exact amount are filled in automatically. On a computer, scan the QR code with any UPI app. Once paid, submit the UPI reference (UTR) number from your payment app so our team can verify it.",
+        "After checkout you'll land on a payment page with a QR code for the exact amount. Open PhonePe, Google Pay, Paytm, BHIM or any UPI app, tap Scan and point at the QR. On the same phone, tap Save QR code and scan it from your gallery, or copy the farm's UPI ID and pay it from inside your UPI app. Once paid, submit the UPI reference (UTR) number from your payment app so our team can verify it.",
     },
     {
       question: "Is my payment marked as paid automatically?",
