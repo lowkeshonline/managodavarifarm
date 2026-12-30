@@ -209,10 +209,6 @@ export default async function HomePage() {
       <section className="section story-section" id="about">
         <div className="container">
           <FarmStoryCarousel />
-          <p className="photo-credit">
-            Farm landscape photo: Jai Kishan Chadalawada, CC BY-SA 4.0, via Wikimedia
-            Commons.
-          </p>
         </div>
       </section>
 

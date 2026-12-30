@@ -70,7 +70,6 @@ export default async function AdminProductsPage() {
                     {product.name}{" "}
                     <span className="admin-product-pack">({packLabel(product.packSize)})</span>
                   </span>
-                  <span className="admin-product-slug">/{product.slug}</span>
                   <span className="admin-product-tags">
                     {product.isActive ? (
                       <span className="admin-badge admin-badge-success">
