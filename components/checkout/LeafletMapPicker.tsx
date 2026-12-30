@@ -3,6 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { useI18n } from "@/lib/i18n/client";
+import { formatMessage } from "@/lib/i18n/config";
+import {
+  translateHubName,
+  translateServerError,
+} from "@/lib/i18n/dynamic";
 import type { DeliveryZone } from "@/lib/types";
 import { MapPickerFrame, type MapMessageTone } from "./MapPickerFrame";
 import {
@@ -72,6 +78,7 @@ export default function LeafletMapPicker({
   zones,
   showHubLine = false,
 }: MapPickerProps) {
+  const { locale, t } = useI18n();
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
@@ -130,13 +137,10 @@ export default function LeafletMapPicker({
     });
     const data = (await response.json().catch(() => ({}))) as SearchResponse;
     if (!response.ok) {
-      throw new Error(
-        data.error ||
-          "Search is unavailable right now. Please tap the map to drop your pin instead.",
-      );
+      throw new Error(data.error || t.map.searchUnavailable);
     }
     return Array.isArray(data.results) ? data.results.slice(0, 5) : [];
-  }, []);
+  }, [t]);
 
   const {
     query,
@@ -155,7 +159,7 @@ export default function LeafletMapPicker({
 
   const reverseGeocode = useCallback(async (nextLat: number, nextLng: number) => {
     const seq = ++reverseSeqRef.current;
-    setMessage("Finding the address for this pin…");
+    setMessage(t.map.findingAddress);
     setMessageTone("info");
     try {
       const response = await fetch(
@@ -165,22 +169,22 @@ export default function LeafletMapPicker({
       if (seq !== reverseSeqRef.current) return;
       if (response.ok && typeof data.address === "string" && data.address.trim()) {
         callbacksRef.current.onAddressResolved(data.address.trim());
-        setMessage("Address filled below. Add your house number and landmark.");
+        setMessage(t.map.addressFilled);
         setMessageTone("success");
       } else {
         setMessage(
-          "Couldn't fetch the address automatically. Please type your area, village and pincode below.",
+          !response.ok && typeof data.error === "string" && data.error.trim()
+            ? translateServerError(data.error.trim(), locale)
+            : t.map.addressFailed,
         );
         setMessageTone("error");
       }
     } catch {
       if (seq !== reverseSeqRef.current) return;
-      setMessage(
-        "Couldn't fetch the address automatically. Please type your area, village and pincode below.",
-      );
+      setMessage(t.map.addressFailed);
       setMessageTone("error");
     }
-  }, []);
+  }, [locale, t]);
 
   const updatePin = useCallback(
     (
@@ -197,7 +201,7 @@ export default function LeafletMapPicker({
           icon: createPinIcon(),
           draggable: true,
           keyboard: false,
-          title: "Drag to adjust your delivery pin",
+          title: t.map.dragPin,
         }).addTo(map);
         marker.on("dragend", () => {
           const position = markerRef.current?.getLatLng();
@@ -221,13 +225,13 @@ export default function LeafletMapPicker({
       if (typeof options.knownAddress === "string" && options.knownAddress.trim()) {
         reverseSeqRef.current += 1;
         callbacksRef.current.onAddressResolved(options.knownAddress.trim());
-        setMessage("Location found. Check the address below and add your house number.");
+        setMessage(t.map.locationFound);
         setMessageTone("success");
       } else {
         void reverseGeocode(nextLat, nextLng);
       }
     },
-    [reverseGeocode, syncHubLine],
+    [reverseGeocode, syncHubLine, t],
   );
 
   useEffect(() => {
@@ -268,11 +272,16 @@ export default function LeafletMapPicker({
         zIndexOffset: -100,
       })
         .addTo(map)
-        .bindTooltip(`${firstZone.name} delivery hub`, {
-          direction: "top",
-          offset: [0, -44],
-          className: "mgf-hub-tooltip",
-        });
+        .bindTooltip(
+          formatMessage(t.map.hubTitle, {
+            hub: translateHubName(firstZone.name, locale),
+          }),
+          {
+            direction: "top",
+            offset: [0, -44],
+            className: "mgf-hub-tooltip",
+          },
+        );
     }
 
     map.on("click", (event: L.LeafletMouseEvent) => {
@@ -286,7 +295,7 @@ export default function LeafletMapPicker({
         icon: createPinIcon(),
         draggable: true,
         keyboard: false,
-        title: "Drag to adjust your delivery pin",
+        title: t.map.dragPin,
       }).addTo(map);
       marker.on("dragend", () => {
         const position = markerRef.current?.getLatLng();
@@ -307,18 +316,16 @@ export default function LeafletMapPicker({
       mapRef.current = null;
       markerRef.current = null;
     };
-  }, []);
+  }, [locale, t]);
 
   const handleLocate = () => {
     if (!("geolocation" in navigator)) {
-      setMessage(
-        "Location detection isn't supported on this browser. Search for your area or tap the map to drop a pin.",
-      );
+      setMessage(t.map.geoUnsupported);
       setMessageTone("error");
       return;
     }
     setLocating(true);
-    setMessage("Detecting your current location…");
+    setMessage(t.map.detectingLocation);
     setMessageTone("info");
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -329,17 +336,11 @@ export default function LeafletMapPicker({
       (error) => {
         setLocating(false);
         if (error.code === error.PERMISSION_DENIED) {
-          setMessage(
-            "Location permission was blocked. Allow location access in your browser, or search / tap the map to pin your address.",
-          );
+          setMessage(t.map.permissionBlocked);
         } else if (error.code === error.TIMEOUT) {
-          setMessage(
-            "Location detection timed out. Please try again, or search / tap the map to pin your address.",
-          );
+          setMessage(t.map.geoTimeout);
         } else {
-          setMessage(
-            "Couldn't detect your location. Please try again, or search / tap the map to pin your address.",
-          );
+          setMessage(t.map.locateFailed);
         }
         setMessageTone("error");
       },
@@ -361,7 +362,7 @@ export default function LeafletMapPicker({
   const handleSearch = async () => {
     const q = query.trim();
     if (q.length < 2) {
-      setMessage("Type a village, area or pincode to search.");
+      setMessage(t.map.queryTooShort);
       setMessageTone("error");
       return;
     }
@@ -369,13 +370,13 @@ export default function LeafletMapPicker({
       chooseSuggestion(suggestions[activeIndex >= 0 ? activeIndex : 0]);
       return;
     }
-    setMessage("Searching for this place…");
+    setMessage(t.map.searchingPlace);
     setMessageTone("info");
     const outcome = await searchNow();
     if (outcome.results.length > 0) {
       chooseSuggestion(outcome.results[0]);
     } else if (outcome.error) {
-      setMessage(outcome.error);
+      setMessage(translateServerError(outcome.error, locale));
       setMessageTone("error");
     }
   };
@@ -383,7 +384,7 @@ export default function LeafletMapPicker({
   return (
     <MapPickerFrame
       mapRef={mapElRef}
-      providerLabel="OpenStreetMap"
+      providerLabel={t.map.providerOsm}
       query={query}
       onQueryChange={setQuery}
       onSearch={() => void handleSearch()}

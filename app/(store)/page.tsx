@@ -14,63 +14,29 @@ import {
 import { FarmStoryCarousel } from "@/components/site/FarmStoryCarousel";
 import { ProductCard } from "@/components/site/ProductCard";
 import { TrustStrip } from "@/components/site/TrustStrip";
+import { formatMessage } from "@/lib/i18n/config";
+import { translateDeliveryAreas, translateDeliveryEstimate } from "@/lib/i18n/dynamic";
+import { getI18n } from "@/lib/i18n/server";
 import { formatINR } from "@/lib/format";
 import { getStore } from "@/lib/store";
 
-export const metadata: Metadata = {
-  title: "Fresh & Healthy Country Eggs",
-  description:
-    "Mana Godavari Farm delivers 100% natural, farm-fresh country eggs to Rajahmundry, Kakinada and selected areas in Hyderabad. Browse packs, order without an account and pay via UPI.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t.meta.home.title,
+    description: t.meta.home.description,
+  };
+}
 
-const WHY_CARDS = [
-  {
-    title: "Fresh Eggs Daily",
-    text: "Collected every morning and packed with care the same day.",
-    Icon: Egg,
-    tone: "peach",
-  },
-  {
-    title: "Healthy Country Chicken",
-    text: "Free-roaming hens raised naturally on our Godavari farm.",
-    Icon: Bird,
-    tone: "sand",
-  },
-  {
-    title: "No Chemicals",
-    text: "No hormones or chemical additives — just honest, wholesome eggs.",
-    Icon: Leaf,
-    tone: "sage",
-  },
-  {
-    title: "Order-First Sourcing",
-    text: "We collect all orders first, then source fresh stock from trusted local poultry farms.",
-    Icon: ClipboardList,
-    tone: "sky",
-  },
-] as const;
+const WHY_ICONS = [Egg, Bird, Leaf, ClipboardList] as const;
+const WHY_TONES = ["peach", "sand", "sage", "sky"] as const;
 
-const STEPS = [
-  {
-    title: "Pick your pack",
-    text: "Choose from 6, 12 or 30 farm-fresh eggs and add them to your cart.",
-    Icon: ClipboardList,
-  },
-  {
-    title: "Pin your address",
-    text: "Share your name, mobile number and delivery location on the map.",
-    Icon: MapPin,
-  },
-  {
-    title: "Pay via UPI",
-    text: "Scan the QR or pay our UPI ID from any UPI app. We verify every payment.",
-    Icon: QrCode,
-  },
-] as const;
+const STEP_ICONS = [ClipboardList, MapPin, QrCode] as const;
 
 export default async function HomePage() {
   const store = getStore();
-  const [settings, products] = await Promise.all([
+  const [{ locale, t }, settings, products] = await Promise.all([
+    getI18n(),
     store.getSettings(),
     store.listProducts({ activeOnly: true }),
   ]);
@@ -99,31 +65,29 @@ export default async function HomePage() {
             <div className="hero-copy">
               <span className="eyebrow-pill">
                 <Leaf size={15} aria-hidden="true" />
-                Fresh · Local · Healthy
+                {t.home.hero.eyebrow}
               </span>
               <h1 className="hero-title">
-                Fresh &amp; Healthy
-                <span>Country Eggs</span>
+                {t.home.hero.titleLine1}
+                <span>{t.home.hero.titleLine2}</span>
               </h1>
-              <p className="hero-subtitle">From Our Farm to Your Home</p>
-              <p className="hero-text">
-                Naturally raised, collected every morning and delivered fresh to your
-                doorstep — straight from our family farm in the Godavari delta.
-              </p>
+              <p className="hero-subtitle">{t.home.hero.subtitle}</p>
+              <p className="hero-text">{t.home.hero.text}</p>
               <div className="hero-actions">
                 <Link href={orderHref} className="btn btn-primary btn-lg">
-                  {settings.acceptingOrders ? "Order Now" : "Contact Us"}
+                  {settings.acceptingOrders ? t.common.orderNow : t.common.contactUs}
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <Link href="/track" className="btn btn-ghost btn-lg">
-                  Track Order
+                  {t.nav.trackOrder}
                 </Link>
               </div>
               {cheapestPrice !== null ? (
                 <p className="hero-price-note">
                   <span className="hero-price-dot" aria-hidden="true" />
-                  Farm packs starting at <strong>{formatINR(cheapestPrice)}</strong> · No
-                  account needed
+                  {t.home.hero.priceNoteBefore}{" "}
+                  <strong>{formatINR(cheapestPrice)}</strong>{" "}
+                  {t.home.hero.priceNoteAfter}
                 </p>
               ) : null}
             </div>
@@ -137,24 +101,25 @@ export default async function HomePage() {
       <section className="section why-section">
         <div className="container">
           <div className="section-heading section-heading-centered">
-            <span className="section-kicker">Rooted in nature</span>
-            <h2 className="section-title">Why Choose Mana Godavari Farm?</h2>
-            <p className="section-lead">
-              Simple, honest eggs from hens that live freely and eat well — the way nature
-              intended.
-            </p>
+            <span className="section-kicker">{t.home.why.kicker}</span>
+            <h2 className="section-title">{t.home.why.title}</h2>
+            <p className="section-lead">{t.home.why.lead}</p>
           </div>
 
           <div className="why-grid">
-            {WHY_CARDS.map(({ title, text, Icon, tone }) => (
-              <article key={title} className={`why-card why-card-${tone}`}>
-                <span className="why-icon" aria-hidden="true">
-                  <Icon size={25} strokeWidth={1.9} />
-                </span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </article>
-            ))}
+            {t.home.why.cards.map(({ title, text }, index) => {
+              const Icon = WHY_ICONS[index] ?? Egg;
+              const tone = WHY_TONES[index] ?? "peach";
+              return (
+                <article key={title} className={`why-card why-card-${tone}`}>
+                  <span className="why-icon" aria-hidden="true">
+                    <Icon size={25} strokeWidth={1.9} />
+                  </span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -164,14 +129,12 @@ export default async function HomePage() {
         <div className="container">
           <div className="section-heading section-heading-split">
             <div>
-              <span className="section-kicker">Our farm-fresh picks</span>
-              <h2 className="section-title">Choose Your Egg Pack</h2>
-              <p className="section-lead">
-                Freshly packed for your family, with free local delivery.
-              </p>
+              <span className="section-kicker">{t.home.products.kicker}</span>
+              <h2 className="section-title">{t.home.products.title}</h2>
+              <p className="section-lead">{t.home.products.lead}</p>
             </div>
             <Link href="/eggs" className="text-link">
-              View all eggs
+              {t.home.products.viewAll}
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
@@ -191,15 +154,18 @@ export default async function HomePage() {
               <span className="icon-badge" aria-hidden="true">
                 <Egg size={24} />
               </span>
-              <h3>Fresh stock is on its way</h3>
-              <p>Our next batch of eggs is being packed. Please check back shortly.</p>
+              <h3>{t.home.products.emptyTitle}</h3>
+              <p>{t.home.products.emptyText}</p>
             </div>
           )}
 
           <p className="section-note">
             <Truck size={17} aria-hidden="true" />
             <span>
-              {settings.deliveryEstimate} · Delivering to {settings.deliveryAreas}
+              {translateDeliveryEstimate(settings.deliveryEstimate, locale)} ·{" "}
+              {formatMessage(t.home.products.deliveryNote, {
+                areas: translateDeliveryAreas(settings.deliveryAreas, locale),
+              })}
             </span>
           </p>
         </div>
@@ -216,25 +182,26 @@ export default async function HomePage() {
       <section className="section steps-section">
         <div className="container">
           <div className="section-heading section-heading-centered">
-            <span className="section-kicker">Simple &amp; secure</span>
-            <h2 className="section-title">From Our Farm to Your Doorstep</h2>
-            <p className="section-lead">
-              Ordering fresh eggs takes less than a minute — no login or registration needed.
-            </p>
+            <span className="section-kicker">{t.home.steps.kicker}</span>
+            <h2 className="section-title">{t.home.steps.title}</h2>
+            <p className="section-lead">{t.home.steps.lead}</p>
           </div>
           <ol className="steps-grid">
-            {STEPS.map(({ title, text, Icon }, index) => (
-              <li key={title} className="step-card">
-                <span className="step-number" aria-hidden="true">
-                  0{index + 1}
-                </span>
-                <span className="step-icon" aria-hidden="true">
-                  <Icon size={24} strokeWidth={1.9} />
-                </span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
+            {t.home.steps.items.map(({ title, text }, index) => {
+              const Icon = STEP_ICONS[index] ?? ClipboardList;
+              return (
+                <li key={title} className="step-card">
+                  <span className="step-number" aria-hidden="true">
+                    0{index + 1}
+                  </span>
+                  <span className="step-icon" aria-hidden="true">
+                    <Icon size={24} strokeWidth={1.9} />
+                  </span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              );
+            })}
           </ol>
         </div>
       </section>
@@ -244,14 +211,12 @@ export default async function HomePage() {
         <div className="container">
           <div className="cta-band">
             <div className="cta-band-copy">
-              <span className="cta-band-kicker">Fresh · Natural · Local</span>
-              <h2>Order Now &amp; Enjoy the Goodness of Nature</h2>
-              <p>
-                Farm-fresh country eggs, packed with care and delivered to your doorstep.
-              </p>
+              <span className="cta-band-kicker">{t.home.cta.kicker}</span>
+              <h2>{t.home.cta.title}</h2>
+              <p>{t.home.cta.text}</p>
             </div>
             <Link href={orderHref} className="btn btn-cream btn-lg">
-              {settings.acceptingOrders ? "Shop Now" : "Get in Touch"}
+              {settings.acceptingOrders ? t.common.shopNow : t.common.getInTouch}
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>

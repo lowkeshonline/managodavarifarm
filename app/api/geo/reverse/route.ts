@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { formatNominatimAddress, NOMINATIM_USER_AGENT } from "@/lib/geo";
+import { translateServerError } from "@/lib/i18n/dynamic";
+import { getRequestLocale } from "@/lib/i18n/server";
 import { checkRateLimit, getClientKey } from "@/lib/rate-limit";
 import { geoReverseSchema } from "@/lib/validation";
 
@@ -7,10 +9,17 @@ export const runtime = "nodejs";
 
 /** Server-side reverse geocoding (OpenStreetMap Nominatim) for the fallback map. */
 export async function GET(request: Request) {
+  const locale = getRequestLocale(request);
   const limit = checkRateLimit(getClientKey(request, "geo-reverse"), 60, 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
-      { address: null, error: "Too many location lookups. Please wait a moment." },
+      {
+        address: null,
+        error: translateServerError(
+          "Too many location lookups. Please wait a moment.",
+          locale,
+        ),
+      },
       { status: 429 },
     );
   }
@@ -21,7 +30,10 @@ export async function GET(request: Request) {
     lng: url.searchParams.get("lng"),
   });
   if (!parsed.success) {
-    return NextResponse.json({ address: null, error: "Invalid coordinates." }, { status: 400 });
+    return NextResponse.json(
+      { address: null, error: translateServerError("Invalid coordinates.", locale) },
+      { status: 400 },
+    );
   }
 
   try {
@@ -40,7 +52,13 @@ export async function GET(request: Request) {
     });
     if (!response.ok) {
       return NextResponse.json(
-        { address: null, error: "Address lookup is unavailable. Please type your address." },
+        {
+          address: null,
+          error: translateServerError(
+            "Address lookup is unavailable. Please type your address.",
+            locale,
+          ),
+        },
         { status: 502 },
       );
     }
@@ -53,7 +71,13 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("[api/geo/reverse] lookup failed:", error);
     return NextResponse.json(
-      { address: null, error: "Address lookup is unavailable. Please type your address." },
+      {
+        address: null,
+        error: translateServerError(
+          "Address lookup is unavailable. Please type your address.",
+          locale,
+        ),
+      },
       { status: 502 },
     );
   }

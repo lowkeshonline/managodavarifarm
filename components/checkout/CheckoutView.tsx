@@ -45,21 +45,36 @@ import {
   resolveDeliveryZones,
   type DeliveryCheckResult,
 } from "@/lib/delivery-zones";
-import { cn, formatINR, normalizePhone, packLabel } from "@/lib/format";
+import { cn, formatINR, normalizePhone } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import { formatMessage } from "@/lib/i18n/config";
+import {
+  translateDeliveryEstimate,
+  translateHubName,
+  translateProductName,
+  translateServerError,
+} from "@/lib/i18n/dynamic";
+import type { Messages } from "@/lib/i18n/en";
+import type { Locale } from "@/lib/i18n/config";
 import type { DeliveryZone, Product, StoreSettings } from "@/lib/types";
 import {
   createOrderSchema,
   fieldErrors,
 } from "@/lib/validation";
 
-const LocationPicker = dynamic(() => import("./LocationPicker"), {
-  ssr: false,
-  loading: () => (
+function MapLoadingPlaceholder() {
+  const { t } = useI18n();
+  return (
     <div className="map-placeholder" role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" />
-      Loading map…
+      {t.common.loadingMap}
     </div>
-  ),
+  );
+}
+
+const LocationPicker = dynamic(() => import("./LocationPicker"), {
+  ssr: false,
+  loading: () => <MapLoadingPlaceholder />,
 });
 
 interface CheckoutViewProps {
@@ -96,21 +111,24 @@ function gateNoteFor(
   status: DeliveryStatus,
   error: string | null,
   hubConfirmed: boolean,
+  t: Messages,
+  locale: Locale,
 ): string {
   if (status === "idle") {
-    return hubConfirmed
-      ? "Select a valid delivery location to enable checkout."
-      : "Select your nearest delivery hub and continue to location.";
+    return hubConfirmed ? t.checkout.gate.hubConfirmed : t.checkout.gate.idle;
   }
   if (status === "pending") {
-    return "Confirm this delivery pin to check availability and enable checkout.";
+    return t.checkout.gate.pending;
   }
-  if (status === "checking") return "Checking delivery availability for this pin…";
+  if (status === "checking") return t.checkout.gate.checking;
   if (status === "error") {
-    return error ?? DELIVERY_CHECK_UNAVAILABLE_MESSAGE;
+    return translateServerError(
+      error ?? DELIVERY_CHECK_UNAVAILABLE_MESSAGE,
+      locale,
+    );
   }
   if (status === "unavailable") {
-    return "Currently outside the selected hub's delivery radius. Move your pin closer, try another hub, or contact us for a bulk order.";
+    return t.checkout.gate.unavailable;
   }
   return "";
 }
@@ -130,6 +148,10 @@ function DeliveryStatusCard({
   whatsappHref: string;
   onConfirm: () => void;
 }) {
+  const { locale, t } = useI18n();
+  const ds = t.checkout.deliveryStatus;
+  const hubName = translateHubName(hub.name, locale);
+
   if (status === "idle") {
     return (
       <div className="delivery-status is-idle" role="status">
@@ -137,11 +159,8 @@ function DeliveryStatusCard({
           <MapPinned size={18} />
         </span>
         <div className="delivery-status-body">
-          <strong>Check delivery availability</strong>
-          <p>
-            Detect your location, search for your area or tap the map to pin your
-            delivery address.
-          </p>
+          <strong>{ds.idleTitle}</strong>
+          <p>{ds.idleText}</p>
         </div>
       </div>
     );
@@ -155,14 +174,14 @@ function DeliveryStatusCard({
         </span>
         <div className="delivery-status-body">
           <div className="delivery-status-head">
-            <strong>Checking delivery availability…</strong>
-            <span className="delivery-status-meta">Driving distance</span>
+            <strong>{ds.checkingTitle}</strong>
+            <span className="delivery-status-meta">{ds.checkingMeta}</span>
           </div>
-          <p>Calculating road distance from this pin to the {hub.name} delivery hub.</p>
+          <p>{formatMessage(ds.checkingText, { hub: hubName })}</p>
           <div className="delivery-status-actions">
             <button type="button" className="btn btn-primary btn-sm" disabled>
               <LoaderCircle size={14} className="spin" aria-hidden="true" />
-              Checking…
+              {ds.checkingButton}
             </button>
           </div>
         </div>
@@ -178,14 +197,19 @@ function DeliveryStatusCard({
         </span>
         <div className="delivery-status-body">
           <div className="delivery-status-head">
-            <strong>Temporary availability error</strong>
-            <span className="delivery-status-meta">Not checked</span>
+            <strong>{ds.errorTitle}</strong>
+            <span className="delivery-status-meta">{ds.errorMeta}</span>
           </div>
-          <p>{error ?? DELIVERY_CHECK_UNAVAILABLE_MESSAGE}</p>
+          <p>
+            {translateServerError(
+              error ?? DELIVERY_CHECK_UNAVAILABLE_MESSAGE,
+              locale,
+            )}
+          </p>
           <div className="delivery-status-actions">
             <button type="button" className="btn btn-primary btn-sm" onClick={onConfirm}>
               <RefreshCw size={14} aria-hidden="true" />
-              Try again
+              {ds.errorButton}
             </button>
           </div>
         </div>
@@ -201,17 +225,14 @@ function DeliveryStatusCard({
         </span>
         <div className="delivery-status-body">
           <div className="delivery-status-head">
-            <strong>Confirm this delivery location</strong>
-            <span className="delivery-status-meta">Not checked yet</span>
+            <strong>{ds.pendingTitle}</strong>
+            <span className="delivery-status-meta">{ds.pendingMeta}</span>
           </div>
-          <p>
-            Pin updated. Confirm this location to check road distance to the {hub.name}{" "}
-            delivery hub.
-          </p>
+          <p>{formatMessage(ds.pendingText, { hub: hubName })}</p>
           <div className="delivery-status-actions">
             <button type="button" className="btn btn-primary btn-sm" onClick={onConfirm}>
               <MapPinned size={14} aria-hidden="true" />
-              Check delivery availability
+              {ds.pendingButton}
             </button>
           </div>
         </div>
@@ -221,6 +242,7 @@ function DeliveryStatusCard({
 
   if (status === "available" && check?.deliverable && check.matchedZone) {
     const zone = check.matchedZone;
+    const zoneName = translateHubName(zone.name, locale);
     return (
       <div className="delivery-status is-available" role="status" aria-live="polite">
         <span className="delivery-status-icon" aria-hidden="true">
@@ -228,15 +250,17 @@ function DeliveryStatusCard({
         </span>
         <div className="delivery-status-body">
           <div className="delivery-status-head">
-            <strong>Delivery Available</strong>
+            <strong>{ds.availableTitle}</strong>
             <span className="delivery-status-meta">
-              {zone.name} hub
+              {formatMessage(ds.availableMeta, { hub: zoneName })}
             </span>
           </div>
           <p>
-            This pin is inside our {zone.name} delivery radius —{" "}
-            {formatDistanceKm(check.matchedDistanceKm ?? 0)} by road from the hub
-            (radius {formatDistanceKm(zone.radiusKm)}).
+            {formatMessage(ds.availableText, {
+              hub: zoneName,
+              distance: formatDistanceKm(check.matchedDistanceKm ?? 0),
+              radius: formatDistanceKm(zone.radiusKm),
+            })}
           </p>
         </div>
       </div>
@@ -244,6 +268,7 @@ function DeliveryStatusCard({
   }
 
   const nearest = check?.nearestZone ?? hub;
+  const nearestName = translateHubName(nearest.name, locale);
   const roadDistance = check?.nearestDistanceKm ?? check?.matchedDistanceKm ?? null;
   return (
     <div className="delivery-status is-unavailable" role="alert">
@@ -252,20 +277,24 @@ function DeliveryStatusCard({
       </span>
       <div className="delivery-status-body">
         <div className="delivery-status-head">
-          <strong>Currently Outside Our Delivery Area</strong>
-          <span className="delivery-status-meta">{nearest.name} hub</span>
+          <strong>{ds.unavailableTitle}</strong>
+          <span className="delivery-status-meta">
+            {formatMessage(ds.unavailableMeta, { hub: nearestName })}
+          </span>
         </div>
         <p>
           {roadDistance !== null
-            ? `This pin is ${formatDistanceKm(roadDistance)} by road from the ${nearest.name} hub, which serves a ${formatDistanceKm(nearest.radiusKm)} delivery radius. Move the pin closer or select a different hub.`
-            : "Move the pin closer to the selected hub or select a different hub."}
+            ? formatMessage(ds.unavailableTextWithDistance, {
+                distance: formatDistanceKm(roadDistance),
+                hub: nearestName,
+                radius: formatDistanceKm(nearest.radiusKm),
+              })
+            : ds.unavailableTextFallback}
         </p>
         <div className="delivery-bulk-cta">
           <div>
-            <strong>Have a bulk order?</strong>
-            <p>
-              Contact us for personalized delivery for longer distances.
-            </p>
+            <strong>{ds.bulkTitle}</strong>
+            <p>{ds.bulkText}</p>
           </div>
           <a
             href={whatsappHref}
@@ -274,7 +303,7 @@ function DeliveryStatusCard({
             className="btn btn-whatsapp btn-sm"
           >
             <MessageCircle size={15} aria-hidden="true" />
-            Chat on WhatsApp
+            {ds.whatsappButton}
           </a>
         </div>
       </div>
@@ -288,6 +317,7 @@ export function CheckoutView({
   googleMapsApiKey,
 }: CheckoutViewProps) {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const ready = useCartReady();
   const lines = useCartLines();
 
@@ -321,11 +351,9 @@ export function CheckoutView({
   const whatsappHref = useMemo(() => {
     const digits = normalizePhone(settings.phone);
     const number = digits.length === 10 ? `91${digits}` : settings.phone.replace(/\D/g, "");
-    const message = encodeURIComponent(
-      "Hi Mana Godavari Farm, I have a bulk order enquiry for delivery outside the standard delivery area.",
-    );
+    const message = encodeURIComponent(t.checkout.deliveryStatus.whatsappMessage);
     return `https://wa.me/${number}?text=${message}`;
-  }, [settings.phone]);
+  }, [settings.phone, t]);
 
   const handleSelectHub = useCallback((hubId: string) => {
     setSelectedHubId(hubId);
@@ -442,7 +470,7 @@ export function CheckoutView({
             : "unavailable"
           : "pending";
   const deliveryAvailable = deliveryStatus === "available";
-  const gateNote = gateNoteFor(deliveryStatus, checkError, hubConfirmed);
+  const gateNote = gateNoteFor(deliveryStatus, checkError, hubConfirmed, t, locale);
 
   if (!ready) {
     return (
@@ -450,14 +478,14 @@ export function CheckoutView({
         <div className="container">
           <div className="page-heading">
             <div>
-              <span className="section-kicker">Secure checkout</span>
-              <h1>Checkout</h1>
-              <p>Enter your details to complete the order.</p>
+              <span className="section-kicker">{t.checkout.loading.kicker}</span>
+              <h1>{t.checkout.loading.title}</h1>
+              <p>{t.checkout.loading.lead}</p>
             </div>
           </div>
           <div className="cart-loading" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            Loading checkout…
+            {t.checkout.loading.loading}
           </div>
         </div>
       </div>
@@ -479,11 +507,11 @@ export function CheckoutView({
             <span className="empty-cart-icon" aria-hidden="true">
               <Egg size={34} />
             </span>
-            <span className="section-kicker">Checkout</span>
-            <h1>Your cart is empty</h1>
-            <p>Add a pack of fresh farm eggs before heading to checkout.</p>
+            <span className="section-kicker">{t.checkout.empty.kicker}</span>
+            <h1>{t.checkout.empty.title}</h1>
+            <p>{t.checkout.empty.text}</p>
             <Link href="/eggs" className="btn btn-primary btn-lg">
-              Browse Our Eggs
+              {t.common.browseEggs}
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -502,26 +530,26 @@ export function CheckoutView({
     const areaTrimmed = areaAddress.trim();
 
     if (!hubConfirmed || !selectedHub) {
-      nextErrors.hub = "Select your nearest delivery hub and continue to location.";
+      nextErrors.hub = t.checkout.validation.hub;
     } else if (!pin) {
-      nextErrors.location = "Use your current location or tap the map to drop your delivery pin.";
+      nextErrors.location = t.checkout.validation.locationMissing;
     } else if (checking) {
-      nextErrors.location = "Please wait while we check delivery availability for this pin.";
+      nextErrors.location = t.checkout.validation.locationChecking;
     } else if (deliveryStatus === "error") {
-      nextErrors.location = checkError ?? DELIVERY_CHECK_UNAVAILABLE_MESSAGE;
+      nextErrors.location = translateServerError(
+        checkError ?? DELIVERY_CHECK_UNAVAILABLE_MESSAGE,
+        locale,
+      );
     } else if (deliveryStatus === "pending") {
-      nextErrors.location =
-        "Confirm this delivery pin to check delivery availability before placing your order.";
+      nextErrors.location = t.checkout.validation.locationPending;
     } else if (!deliveryAvailable) {
-      nextErrors.location =
-        "Currently Outside Our Delivery Area. Move your pin inside one of our delivery zones, then confirm it again.";
+      nextErrors.location = t.checkout.validation.locationUnavailable;
     }
     if (houseTrimmed.length < 3) {
-      nextErrors.houseNo = "Enter your house / flat number, street and a landmark.";
+      nextErrors.houseNo = t.checkout.validation.house;
     }
     if (areaTrimmed.length < 4) {
-      nextErrors.areaAddress =
-        "Enter your area, village, district and pincode. Pinning your location will auto-fill this.";
+      nextErrors.areaAddress = t.checkout.validation.area;
     }
 
     const combinedAddress = [houseTrimmed, areaTrimmed].filter(Boolean).join(", ");
@@ -551,13 +579,13 @@ export function CheckoutView({
         delete zodErrors.deliveryAddress;
       }
       for (const [key, message] of Object.entries(zodErrors)) {
-        if (!nextErrors[key]) nextErrors[key] = message;
+        if (!nextErrors[key]) nextErrors[key] = translateServerError(message, locale);
       }
     }
 
     if (Object.keys(nextErrors).length > 0 || !parsed.success) {
       setErrors(nextErrors);
-      setFormError("Please check the highlighted details and try again.");
+      setFormError(t.checkout.validation.form);
       requestAnimationFrame(() => {
         const firstKey = Object.keys(nextErrors)[0];
         const field = firstKey
@@ -590,7 +618,10 @@ export function CheckoutView({
       };
       if (!response.ok || !data.id) {
         setFormError(
-          data.error ?? "We couldn't place your order right now. Please try again in a moment.",
+          translateServerError(
+            data.error ?? t.checkout.validation.placeOrder,
+            locale,
+          ),
         );
         setSubmitState("idle");
         return;
@@ -599,7 +630,7 @@ export function CheckoutView({
       setSubmitState("opening-payment");
       router.push(`/order/${data.id}/pay`);
     } catch {
-      setFormError("Network error. Please check your connection and try again.");
+      setFormError(t.checkout.validation.network);
       setSubmitState("idle");
     }
   }
@@ -609,12 +640,12 @@ export function CheckoutView({
       <div className="container">
         <div className="page-heading">
           <div>
-            <span className="section-kicker">Secure checkout</span>
-            <h1>Checkout</h1>
-            <p>Enter your details to complete the order.</p>
+            <span className="section-kicker">{t.checkout.loading.kicker}</span>
+            <h1>{t.checkout.loading.title}</h1>
+            <p>{t.checkout.loading.lead}</p>
           </div>
           <Link href="/cart" className="text-link">
-            ← Back to cart
+            {t.checkout.backToCart}
           </Link>
         </div>
 
@@ -628,8 +659,7 @@ export function CheckoutView({
 
             {!settings.acceptingOrders ? (
               <div className="notice notice-warning" role="status">
-                We&apos;re not accepting new orders right now. You can review your details,
-                but please wait until ordering reopens.
+                {t.checkout.pausedNotice}
               </div>
             ) : null}
 
@@ -639,22 +669,22 @@ export function CheckoutView({
                   1
                 </span>
                 <div>
-                  <h2 id="customer-details-heading">Customer Details</h2>
-                  <p>No account needed — just your name and mobile number.</p>
+                  <h2 id="customer-details-heading">{t.checkout.customer.title}</h2>
+                  <p>{t.checkout.customer.lead}</p>
                 </div>
               </div>
 
               <div className="form-grid">
                 <div className="form-field" data-field="customerName">
                   <label htmlFor="fullName" className="form-label">
-                    Full Name <span className="req">*</span>
+                    {t.checkout.customer.nameLabel} <span className="req">*</span>
                   </label>
                   <input
                     id="fullName"
                     name="fullName"
                     type="text"
                     className={cn("input", errors.customerName && "has-error")}
-                    placeholder="Enter your full name"
+                    placeholder={t.checkout.customer.namePlaceholder}
                     autoComplete="name"
                     maxLength={80}
                     value={fullName}
@@ -675,7 +705,7 @@ export function CheckoutView({
 
                 <div className="form-field" data-field="customerPhone">
                   <label htmlFor="phone" className="form-label">
-                    Mobile Number <span className="req">*</span>
+                    {t.checkout.customer.mobileLabel} <span className="req">*</span>
                   </label>
                   <div className={cn("phone-input", errors.customerPhone && "has-error")}>
                     <span className="phone-prefix" aria-hidden="true">
@@ -686,7 +716,7 @@ export function CheckoutView({
                       name="phone"
                       type="tel"
                       inputMode="numeric"
-                      placeholder="10-digit mobile number"
+                      placeholder={t.checkout.customer.mobilePlaceholder}
                       autoComplete="tel-national"
                       maxLength={10}
                       value={phone}
@@ -694,7 +724,7 @@ export function CheckoutView({
                         setPhone(event.target.value.replace(/\D/g, "").slice(0, 10));
                         setErrors((previous) => removeKey(previous, "customerPhone"));
                       }}
-                      aria-label="Mobile number (10 digits)"
+                      aria-label={t.checkout.customer.mobileAria}
                       aria-invalid={Boolean(errors.customerPhone)}
                       aria-describedby={errors.customerPhone ? "phone-error" : "phone-help"}
                       required
@@ -706,21 +736,22 @@ export function CheckoutView({
                     </p>
                   ) : (
                     <p className="field-help" id="phone-help">
-                      We&apos;ll only call or WhatsApp you about this order.
+                      {t.checkout.customer.mobileHelp}
                     </p>
                   )}
                 </div>
 
                 <div className="form-field form-field-full" data-field="notes">
                   <label htmlFor="notes" className="form-label">
-                    Delivery Note <span className="optional">(optional)</span>
+                    {t.checkout.customer.noteLabel}{" "}
+                    <span className="optional">{t.common.optional}</span>
                   </label>
                   <input
                     id="notes"
                     name="notes"
                     type="text"
                     className={cn("input", errors.notes && "has-error")}
-                    placeholder="e.g. Call before delivery, leave at the gate"
+                    placeholder={t.checkout.customer.notePlaceholder}
                     maxLength={300}
                     value={notes}
                     onChange={(event) => {
@@ -745,25 +776,19 @@ export function CheckoutView({
                   2
                 </span>
                 <div>
-                  <h2 id="delivery-heading">Delivery Address</h2>
-                  <p>
-                    First choose your nearest delivery hub, then pin your exact location so we
-                    can check the road distance to that hub.
-                  </p>
+                  <h2 id="delivery-heading">{t.checkout.address.title}</h2>
+                  <p>{t.checkout.address.lead}</p>
                 </div>
               </div>
 
               <div className="hub-picker" data-field="hub" role="radiogroup" aria-labelledby="hub-picker-label">
                 <div className="field-label-row">
                   <span id="hub-picker-label" className="form-label">
-                    Select your nearest delivery hub <span className="req">*</span>
+                    {t.checkout.address.hubLabel} <span className="req">*</span>
                   </span>
-                  <span className="field-hint">Step 1 of 2</span>
+                  <span className="field-hint">{t.checkout.address.hubStep}</span>
                 </div>
-                <p className="hub-picker-help">
-                  Choose the hub closest to your delivery address. We will calculate the road
-                  distance from your exact location to this hub.
-                </p>
+                <p className="hub-picker-help">{t.checkout.address.hubHelp}</p>
                 <div className="hub-select-wrap">
                   <MapPin size={18} className="hub-select-icon" aria-hidden="true" />
                   <select
@@ -778,11 +803,11 @@ export function CheckoutView({
                     aria-describedby={errors.hub ? "hub-error" : undefined}
                   >
                     <option value="" disabled>
-                      Select nearest delivery hub
+                      {t.checkout.address.hubPlaceholder}
                     </option>
                     {deliveryZones.map((hub) => (
                       <option key={hub.id} value={hub.id}>
-                        {hub.name}
+                        {translateHubName(hub.name, locale)}
                       </option>
                     ))}
                   </select>
@@ -795,17 +820,18 @@ export function CheckoutView({
                       onClick={handleConfirmHub}
                       disabled={!selectedHubId}
                     >
-                      Continue to location
+                      {t.checkout.address.hubContinue}
                       <ArrowRight size={16} aria-hidden="true" />
                     </button>
                   </div>
                 ) : selectedHub ? (
                   <div className="selected-hub-bar">
                     <span>
-                      <strong>Selected hub:</strong> {selectedHub.name}
+                      <strong>{t.checkout.address.hubSelected}</strong>{" "}
+                      {translateHubName(selectedHub.name, locale)}
                     </span>
                     <button type="button" className="text-link" onClick={handleChangeHub}>
-                      Change hub
+                      {t.checkout.address.hubChange}
                     </button>
                   </div>
                 ) : null}
@@ -827,11 +853,15 @@ export function CheckoutView({
                 >
                   <div className="field-label-row">
                     <span id="location-label" className="form-label">
-                      Delivery Location <span className="req">*</span>
+                      {t.checkout.address.locationLabel} <span className="req">*</span>
                     </span>
                     <span className="field-hint">
-                      {googleMapsApiKey ? "Google Maps" : "OpenStreetMap"} ·{" "}
-                      {selectedHub.name} hub
+                      {formatMessage(t.checkout.address.locationHint, {
+                        provider: googleMapsApiKey
+                          ? t.map.providerGoogle
+                          : t.map.providerOsm,
+                        hub: translateHubName(selectedHub.name, locale),
+                      })}
                     </span>
                   </div>
                   <LocationPicker
@@ -863,7 +893,9 @@ export function CheckoutView({
                         <MapPin size={16} />
                       </span>
                       <div>
-                        <span className="detected-address-label">Detected address</span>
+                        <span className="detected-address-label">
+                          {t.checkout.address.detectedAddress}
+                        </span>
                         <p>{detectedAddress}</p>
                       </div>
                     </div>
@@ -873,23 +905,20 @@ export function CheckoutView({
                       {errors.location}
                     </p>
                   ) : (
-                    <p className="field-help">
-                      Drag the pin to fine-tune your exact entrance, or edit the address
-                      fields below if needed.
-                    </p>
+                    <p className="field-help">{t.checkout.address.locationHelp}</p>
                   )}
                 </div>
 
                 <div className="form-field form-field-full" data-field="houseNo">
                   <label htmlFor="houseNo" className="form-label">
-                    House / Flat / Street / Landmark <span className="req">*</span>
+                    {t.checkout.address.houseLabel} <span className="req">*</span>
                   </label>
                   <input
                     id="houseNo"
                     name="houseNo"
                     type="text"
                     className={cn("input", errors.houseNo && "has-error")}
-                    placeholder="e.g. 2-14, Temple Street, near RTC Complex"
+                    placeholder={t.checkout.address.housePlaceholder}
                     autoComplete="address-line1"
                     maxLength={160}
                     value={houseNo}
@@ -907,22 +936,21 @@ export function CheckoutView({
                     </p>
                   ) : (
                     <p className="field-help" id="houseNo-help">
-                      Add your door number and a nearby landmark so we can find your home
-                      easily.
+                      {t.checkout.address.houseHelp}
                     </p>
                   )}
                 </div>
 
                 <div className="form-field form-field-full" data-field="areaAddress">
                   <label htmlFor="areaAddress" className="form-label">
-                    Area, Village &amp; Pincode <span className="req">*</span>
+                    {t.checkout.address.areaLabel} <span className="req">*</span>
                   </label>
                   <textarea
                     id="areaAddress"
                     name="areaAddress"
                     className={cn("input textarea", errors.areaAddress && "has-error")}
                     rows={2}
-                    placeholder="Auto-filled when you pin your location — edit if needed"
+                    placeholder={t.checkout.address.areaPlaceholder}
                     autoComplete="address-line2"
                     maxLength={240}
                     value={areaAddress}
@@ -942,8 +970,7 @@ export function CheckoutView({
                     </p>
                   ) : (
                     <p className="field-help" id="areaAddress-help">
-                      Auto-filled from the map pin. Please correct the village, district or
-                      pincode if needed.
+                      {t.checkout.address.areaHelp}
                     </p>
                   )}
                 </div>
@@ -952,18 +979,29 @@ export function CheckoutView({
             </section>
           </div>
 
-          <aside className="checkout-aside" aria-label="Order summary">
+          <aside className="checkout-aside" aria-label={t.checkout.summary.aria}>
             <div className="summary-card checkout-summary">
-              <h2 className="summary-title">Order Summary</h2>
+              <h2 className="summary-title">{t.checkout.summary.title}</h2>
 
-              <ul className="checkout-items" aria-label="Items in this order">
+              <ul className="checkout-items" aria-label={t.checkout.summary.itemsAria}>
                 {available.map((line) => {
                   const product = line.product;
+                  const productName = translateProductName(
+                    product.name,
+                    product.slug,
+                    locale,
+                  );
+                  const packText = formatMessage(t.common.packLabel, {
+                    count: product.packSize,
+                  });
                   return (
                     <li key={line.productId} className="checkout-item">
                       <Image
                         src={product.imageUrl}
-                        alt={`${product.name} — ${packLabel(product.packSize)}`}
+                        alt={formatMessage(t.checkout.summary.itemImageAlt, {
+                          name: productName,
+                          pack: packText,
+                        })}
                         width={64}
                         height={48}
                         sizes="64px"
@@ -971,9 +1009,9 @@ export function CheckoutView({
                         unoptimized={product.imageUrl.startsWith("http")}
                       />
                       <div className="checkout-item-info">
-                        <strong>{product.name}</strong>
+                        <strong>{productName}</strong>
                         <span>
-                          {packLabel(product.packSize)} × {line.quantity}
+                          {packText} × {line.quantity}
                         </span>
                       </div>
                       <span className="checkout-item-total">
@@ -987,19 +1025,23 @@ export function CheckoutView({
               <dl className="summary-rows">
                 <div className="summary-row">
                   <dt>
-                    Items ({itemCount} {itemCount === 1 ? "pack" : "packs"})
+                    {formatMessage(t.common.itemsCount, {
+                      count: itemCount,
+                      unit:
+                        itemCount === 1 ? t.common.packSingular : t.common.packPlural,
+                    })}
                   </dt>
                   <dd>{formatINR(subtotalPaise)}</dd>
                 </div>
                 <div className="summary-row">
-                  <dt>Delivery</dt>
+                  <dt>{t.common.delivery}</dt>
                   <dd className={deliveryFeePaise === 0 ? "free-text" : undefined}>
-                    {deliveryFeePaise === 0 ? "FREE" : formatINR(deliveryFeePaise)}
+                    {deliveryFeePaise === 0 ? t.common.free : formatINR(deliveryFeePaise)}
                   </dd>
                 </div>
               </dl>
               <div className="summary-total">
-                <span>Total</span>
+                <span>{t.common.total}</span>
                 <strong>{formatINR(totalPaise)}</strong>
               </div>
 
@@ -1008,8 +1050,8 @@ export function CheckoutView({
                   <Smartphone size={19} />
                 </span>
                 <div>
-                  <strong>Pay via UPI / PhonePe</strong>
-                  <span>You&apos;ll get a QR code to scan on the next step.</span>
+                  <strong>{t.checkout.summary.payTitle}</strong>
+                  <span>{t.checkout.summary.payText}</span>
                 </div>
               </div>
 
@@ -1022,11 +1064,13 @@ export function CheckoutView({
                 {submitting ? (
                   <>
                     <span className="spinner spinner-light" aria-hidden="true" />
-                    {submitState === "opening-payment" ? "Opening payment page…" : "Preparing payment…"}
+                    {submitState === "opening-payment"
+                      ? t.checkout.summary.openingPayment
+                      : t.checkout.summary.preparingPayment}
                   </>
                 ) : (
                   <>
-                    Place Order &amp; Pay
+                    {t.checkout.summary.placeOrder}
                     <ArrowRight size={18} aria-hidden="true" />
                   </>
                 )}
@@ -1051,18 +1095,17 @@ export function CheckoutView({
 
               {!settings.acceptingOrders ? (
                 <p className="summary-warning" role="status">
-                  We&apos;re not accepting new orders right now.
+                  {t.checkout.summary.pausedWarning}
                 </p>
               ) : null}
 
               <p className="summary-note">
                 <ShieldCheck size={15} aria-hidden="true" />
-                No card details needed. Every UPI payment is verified by our team before it
-                is marked paid.
+                {t.checkout.summary.note}
               </p>
               <p className="summary-delivery-note">
                 <Truck size={15} aria-hidden="true" />
-                {settings.deliveryEstimate}
+                {translateDeliveryEstimate(settings.deliveryEstimate, locale)}
               </p>
             </div>
           </aside>

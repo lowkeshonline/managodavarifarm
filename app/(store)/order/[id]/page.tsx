@@ -20,20 +20,25 @@ import {
   formatINR,
   formatPhoneDisplay,
   orderBadgeTone,
-  ORDER_STATUS_LABELS,
   packLabel,
   paymentBadgeTone,
-  PAYMENT_STATUS_LABELS,
 } from "@/lib/format";
+import { formatMessage } from "@/lib/i18n/config";
+import { translateHubName, translateProductName } from "@/lib/i18n/dynamic";
+import type { Messages } from "@/lib/i18n/en";
+import { getI18n } from "@/lib/i18n/server";
 import { getOrderById } from "@/lib/orders";
 import { getStore } from "@/lib/store";
 import type { PaymentStatus } from "@/lib/types";
 
-export const metadata: Metadata = {
-  title: "Order Details",
-  description: "Track your Mana Godavari Farm order and payment status.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t.meta.order.title,
+    description: t.meta.order.description,
+    robots: { index: false, follow: false },
+  };
+}
 
 interface OrderPageProps {
   params: Promise<{ id: string }>;
@@ -52,64 +57,66 @@ function getBanner(
   paymentStatus: PaymentStatus,
   justSubmitted: boolean,
   orderNumber: string,
+  t: Messages,
 ): BannerCopy {
+  const kicker = formatMessage(t.order.kicker, { orderNumber });
   if (orderStatus === "cancelled") {
     return {
       tone: "danger",
-      kicker: `Order ${orderNumber}`,
-      title: "This order was cancelled",
-      text: "If you already paid, our team will contact you about a refund. Reach out to support if you have any questions.",
+      kicker,
+      title: t.order.banners.cancelled.title,
+      text: t.order.banners.cancelled.text,
     };
   }
   if (paymentStatus === "paid") {
     if (orderStatus === "delivered") {
       return {
         tone: "success",
-        kicker: `Order ${orderNumber}`,
-        title: "Delivered — enjoy your eggs!",
-        text: "Your payment is verified and this order has been delivered. Thank you for supporting our family farm.",
+        kicker,
+        title: t.order.banners.delivered.title,
+        text: t.order.banners.delivered.text,
       };
     }
     return {
       tone: "success",
-      kicker: `Order ${orderNumber}`,
-      title: "Payment verified — order confirmed!",
-      text: "Thank you! We've received your payment and our team is getting your farm-fresh eggs ready.",
+      kicker,
+      title: t.order.banners.paid.title,
+      text: t.order.banners.paid.text,
     };
   }
   if (paymentStatus === "awaiting_verification") {
     return {
       tone: "warning",
-      kicker: `Order ${orderNumber}`,
+      kicker,
       title: justSubmitted
-        ? "Reference saved — verification in progress"
-        : "We're verifying your payment",
+        ? t.order.banners.awaitingJustSubmitted.title
+        : t.order.banners.awaiting.title,
       text: justSubmitted
-        ? "Thanks! Our team will check your UPI reference and confirm your order shortly. Keep this page handy — you can also submit a corrected reference below if needed."
-        : "Your payment reference is with our team for manual verification. This usually takes a few minutes during delivery hours.",
+        ? t.order.banners.awaitingJustSubmitted.text
+        : t.order.banners.awaiting.text,
     };
   }
   if (paymentStatus === "refunded") {
     return {
       tone: "info",
-      kicker: `Order ${orderNumber}`,
-      title: "Payment marked as refunded",
-      text: "This payment has been refunded. If you have any questions about the refund timing, please contact our support team.",
+      kicker,
+      title: t.order.banners.refunded.title,
+      text: t.order.banners.refunded.text,
     };
   }
   if (paymentStatus === "failed") {
     return {
       tone: "danger",
-      kicker: `Order ${orderNumber}`,
-      title: "We couldn't verify your payment",
-      text: "No problem — your order is still reserved. Pay using UPI and submit the correct reference, or contact us if money was debited from your account.",
+      kicker,
+      title: t.order.banners.failed.title,
+      text: t.order.banners.failed.text,
     };
   }
   return {
     tone: "info",
-    kicker: `Order ${orderNumber}`,
-    title: "Your order is placed — complete payment",
-    text: "We've reserved your farm-fresh eggs. Pay via UPI and submit your payment reference so we can confirm and deliver your order.",
+    kicker,
+    title: t.order.banners.pending.title,
+    text: t.order.banners.pending.text,
   };
 }
 
@@ -118,12 +125,13 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   const order = await getOrderById(id);
   if (!order) notFound();
 
+  const { t, locale } = await getI18n();
   const store = getStore();
   const [settings, demoMode] = await Promise.all([store.getSettings(), Promise.resolve(isDemoMode())]);
 
   const paymentStatus = order.payment?.status ?? order.paymentStatus;
   const justSubmitted = query.submitted === "1";
-  const banner = getBanner(order.orderStatus, paymentStatus, justSubmitted, order.orderNumber);
+  const banner = getBanner(order.orderStatus, paymentStatus, justSubmitted, order.orderNumber, t);
   const needsPayment =
     order.orderStatus !== "cancelled" &&
     (paymentStatus === "pending" || paymentStatus === "failed" || paymentStatus === "awaiting_verification");
@@ -136,14 +144,14 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   const estimatedDate = order.estimatedDeliveryDate;
   const estimatedDeliveryText =
     order.orderStatus === "cancelled"
-      ? "This order was cancelled, so there is no delivery estimate."
+      ? t.order.estimate.cancelled
       : estimatedDate
-        ? formatDateKey(estimatedDate)
+        ? formatDateKey(estimatedDate, locale)
         : paymentStatus === "refunded"
-          ? "This payment was refunded, so no delivery estimate is available."
+          ? t.order.estimate.refunded
           : paymentStatus === "paid"
-            ? "Your estimated delivery date will be confirmed by our team shortly."
-            : "Your estimated delivery date will be shown here once your payment is verified.";
+            ? t.order.estimate.paidPending
+            : t.order.estimate.unpaid;
 
   const BannerIcon =
     banner.tone === "success"
@@ -159,7 +167,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
       <div className="container">
         <div className="order-top">
           <Link href="/eggs" className="text-link">
-            ← Order more eggs
+            {t.order.moreEggs}
           </Link>
         </div>
 
@@ -174,23 +182,27 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
 
             <div className="order-hero-badges">
               <span className={cn("badge", `badge-${orderBadgeTone(order.orderStatus)}`)}>
-                Order: {ORDER_STATUS_LABELS[order.orderStatus]}
+                {formatMessage(t.order.orderBadge, {
+                  status: t.status.order[order.orderStatus],
+                })}
               </span>
               <span className={cn("badge", `badge-${paymentBadgeTone(paymentStatus)}`)}>
-                Payment: {PAYMENT_STATUS_LABELS[paymentStatus]}
+                {formatMessage(t.order.paymentBadge, {
+                  status: t.status.payment[paymentStatus],
+                })}
               </span>
             </div>
 
             <div className="order-hero-actions">
               {needsPayment ? (
                 <Link href={`/order/${order.id}/pay`} className="btn btn-primary btn-lg">
-                  {awaitingVerification ? "View payment details" : "Pay Now"} ·{" "}
+                  {awaitingVerification ? t.order.viewPaymentDetails : t.order.payNow} ·{" "}
                   {formatINR(order.totalPaise)}
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               ) : null}
               <Link href="/support" className="btn btn-outline">
-                Need help?
+                {t.order.needHelp}
               </Link>
             </div>
           </div>
@@ -198,10 +210,12 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
 
         {justSubmitted && awaitingVerification ? (
           <div className="notice notice-success" role="status">
-            <strong>Reference saved.</strong>{" "}
+            <strong>{t.order.referenceSavedStrong}</strong>{" "}
             {order.payment?.transactionRef
-              ? `We've recorded UTR ${order.payment.transactionRef} and will verify it shortly.`
-              : "We've recorded your payment reference and will verify it shortly."}
+              ? formatMessage(t.order.referenceSavedWithUtr, {
+                  utr: order.payment.transactionRef,
+                })
+              : t.order.referenceSavedGeneric}
           </div>
         ) : null}
 
@@ -209,9 +223,9 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
           <div className="order-main">
             <section className="order-card" aria-labelledby="order-progress-heading">
               <h2 id="order-progress-heading" className="order-card-title">
-                Order Progress
+                {t.order.progressTitle}
               </h2>
-              <OrderProgress status={order.orderStatus} />
+              <OrderProgress status={order.orderStatus} locale={locale} />
             </section>
 
             <section className="order-card order-estimate-card" aria-labelledby="order-estimate-heading">
@@ -221,7 +235,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                 </span>
                 <div>
                   <h2 id="order-estimate-heading" className="order-card-title">
-                    Estimated Delivery
+                    {t.order.estimatedTitle}
                   </h2>
                   <p className={cn("order-estimate-value", !estimatedDate && "is-pending")}>
                     {estimatedDeliveryText}
@@ -232,16 +246,21 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
 
             <section className="order-card" aria-labelledby="order-items-heading">
               <h2 id="order-items-heading" className="order-card-title">
-                Items in this Order
+                {t.order.itemsTitle}
               </h2>
-              <ul className="order-items" aria-label="Ordered items">
+              <ul className="order-items" aria-label={t.order.itemsAria}>
                 {order.items.map((item) => (
                   <li key={item.id} className="order-item">
                     <div className="order-item-info">
-                      <strong>{item.productName}</strong>
+                      <strong>
+                        {translateProductName(item.productName, "", locale)}
+                      </strong>
                       <span>
-                        {packLabel(item.packSize)} × {item.quantity} @{" "}
-                        {formatINR(item.unitPricePaise)}
+                        {formatMessage(t.order.itemMeta, {
+                          pack: packLabel(item.packSize, locale),
+                          quantity: item.quantity,
+                          price: formatINR(item.unitPricePaise),
+                        })}
                       </span>
                     </div>
                     <span className="order-item-total">
@@ -254,36 +273,40 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
               <dl className="summary-rows order-totals">
                 <div className="summary-row">
                   <dt>
-                    Items ({itemCount} {itemCount === 1 ? "pack" : "packs"})
+                    {formatMessage(t.common.itemsCount, {
+                      count: itemCount,
+                      unit:
+                        itemCount === 1 ? t.common.packSingular : t.common.packPlural,
+                    })}
                   </dt>
                   <dd>{formatINR(order.subtotalPaise)}</dd>
                 </div>
                 <div className="summary-row">
-                  <dt>Delivery</dt>
+                  <dt>{t.common.delivery}</dt>
                   <dd className={order.deliveryFeePaise === 0 ? "free-text" : undefined}>
                     {order.deliveryFeePaise === 0
-                      ? "FREE"
+                      ? t.common.free
                       : formatINR(order.deliveryFeePaise)}
                   </dd>
                 </div>
               </dl>
               <div className="summary-total">
-                <span>Total</span>
+                <span>{t.common.total}</span>
                 <strong>{formatINR(order.totalPaise)}</strong>
               </div>
             </section>
 
             <section className="order-card" aria-labelledby="order-delivery-heading">
               <h2 id="order-delivery-heading" className="order-card-title">
-                Delivery Details
+                {t.order.deliveryDetailsTitle}
               </h2>
               <dl className="order-details">
                 <div>
-                  <dt>Name</dt>
+                  <dt>{t.order.name}</dt>
                   <dd>{order.customerName}</dd>
                 </div>
                 <div>
-                  <dt>Mobile</dt>
+                  <dt>{t.order.mobile}</dt>
                   <dd>
                     <a href={`tel:+91${order.customerPhone}`}>
                       {formatPhoneDisplay(order.customerPhone)}
@@ -291,23 +314,23 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                   </dd>
                 </div>
                 <div>
-                  <dt>Address</dt>
+                  <dt>{t.order.address}</dt>
                   <dd>{order.deliveryAddress}</dd>
                 </div>
                 {order.hubName ? (
                   <div>
-                    <dt>Delivery hub</dt>
-                    <dd>{order.hubName}</dd>
+                    <dt>{t.order.hub}</dt>
+                    <dd>{translateHubName(order.hubName, locale)}</dd>
                   </div>
                 ) : null}
                 {order.notes ? (
                   <div>
-                    <dt>Delivery note</dt>
+                    <dt>{t.order.note}</dt>
                     <dd>{order.notes}</dd>
                   </div>
                 ) : null}
                 <div>
-                  <dt>Location pin</dt>
+                  <dt>{t.order.pin}</dt>
                   <dd>
                     <a
                       href={mapsUrl}
@@ -315,11 +338,14 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                       rel="noopener noreferrer"
                       className="inline-link"
                     >
-                      Open in Google Maps
+                      {t.order.openMaps}
                       <ExternalLink size={14} aria-hidden="true" />
                     </a>{" "}
                     <span className="order-coords">
-                      ({order.latitude.toFixed(5)}, {order.longitude.toFixed(5)})
+                      {formatMessage(t.order.coords, {
+                        lat: order.latitude.toFixed(5),
+                        lng: order.longitude.toFixed(5),
+                      })}
                     </span>
                   </dd>
                 </div>
@@ -327,43 +353,47 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
             </section>
           </div>
 
-          <aside className="order-aside" aria-label="Payment and order information">
+          <aside className="order-aside" aria-label={t.order.asideAria}>
             <div className="summary-card">
-              <h2 className="summary-title">Payment</h2>
+              <h2 className="summary-title">{t.order.paymentTitle}</h2>
               <dl className="order-details">
                 <div>
-                  <dt>Amount</dt>
+                  <dt>{t.order.amount}</dt>
                   <dd>
                     <strong>{formatINR(order.totalPaise)}</strong>
                   </dd>
                 </div>
                 <div>
-                  <dt>Status</dt>
+                  <dt>{t.order.status}</dt>
                   <dd>
                     <span className={cn("badge", `badge-${paymentBadgeTone(paymentStatus)}`)}>
-                      {PAYMENT_STATUS_LABELS[paymentStatus]}
+                      {t.status.payment[paymentStatus]}
                     </span>
                   </dd>
                 </div>
                 <div>
-                  <dt>Method</dt>
-                  <dd>UPI · {order.payment?.upiId || settings.upiId}</dd>
+                  <dt>{t.order.method}</dt>
+                  <dd>
+                    {formatMessage(t.order.upiMethod, {
+                      upiId: order.payment?.upiId || settings.upiId,
+                    })}
+                  </dd>
                 </div>
                 {order.payment?.transactionRef ? (
                   <div>
-                    <dt>Your UTR</dt>
+                    <dt>{t.order.utr}</dt>
                     <dd className="order-utr">{order.payment.transactionRef}</dd>
                   </div>
                 ) : null}
                 {paymentStatus === "paid" && order.payment?.verifiedAt ? (
                   <div>
-                    <dt>Verified on</dt>
-                    <dd>{formatDateTime(order.payment.verifiedAt)}</dd>
+                    <dt>{t.order.verifiedOn}</dt>
+                    <dd>{formatDateTime(order.payment.verifiedAt, locale)}</dd>
                   </div>
                 ) : null}
                 <div>
-                  <dt>Placed on</dt>
-                  <dd>{formatDateTime(order.createdAt)}</dd>
+                  <dt>{t.order.placedOn}</dt>
+                  <dd>{formatDateTime(order.createdAt, locale)}</dd>
                 </div>
               </dl>
 
@@ -372,26 +402,24 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
                   href={`/order/${order.id}/pay`}
                   className="btn btn-primary btn-block"
                 >
-                  {awaitingVerification ? "View payment details" : "Pay Now"}
+                  {awaitingVerification ? t.order.viewPaymentDetails : t.order.payNow}
                 </Link>
               ) : null}
 
               {awaitingVerification ? (
                 <p className="summary-note">
                   <Clock size={15} aria-hidden="true" />
-                  We usually verify payments within a few minutes during delivery hours. This
-                  page refreshes automatically.
+                  {t.order.awaitingNote}
                 </p>
               ) : null}
 
               <div className="order-help-box">
-                <strong>Order {order.orderNumber}</strong>
-                <span>
-                  Use this Order ID to check your status anytime, or keep it handy when
-                  calling or messaging us about this order.
-                </span>
+                <strong>
+                  {formatMessage(t.order.helpTitle, { orderNumber: order.orderNumber })}
+                </strong>
+                <span>{t.order.helpText}</span>
                 <Link href={`/support?order=${order.id}`} className="text-link">
-                  Contact support
+                  {t.order.contactSupport}
                 </Link>
               </div>
             </div>
@@ -399,8 +427,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
             {demoMode ? (
               <p className="order-demo-note">
                 <Info size={15} aria-hidden="true" />
-                Demo preview: orders and payments are stored locally and verified manually from
-                the admin panel.
+                {t.order.demoNote}
               </p>
             ) : null}
           </aside>

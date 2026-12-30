@@ -4,6 +4,9 @@ import { useEffect, useRef } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { LoaderCircle, LocateFixed, MapPin, Search } from "lucide-react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import { formatMessage } from "@/lib/i18n/config";
+import { translateServerError } from "@/lib/i18n/dynamic";
 import type { AddressSuggestion } from "./useAddressSuggestions";
 
 export type MapMessageTone = "info" | "error" | "success";
@@ -56,6 +59,8 @@ export function MapPickerFrame({
   message,
   messageTone,
 }: MapPickerFrameProps) {
+  const { locale, t } = useI18n();
+  const f = t.map.frame;
   const searchRef = useRef<HTMLDivElement>(null);
   const showDropdown =
     suggestionsOpen && (suggestions.length > 0 || searching || Boolean(searchError));
@@ -97,7 +102,7 @@ export function MapPickerFrame({
       <div className="map-search-wrap" ref={searchRef}>
         <div className="map-search" role="search">
           <label htmlFor="map-search-input" className="sr-only">
-            Search for your delivery address, area, village or pincode
+            {f.searchLabel}
           </label>
           <div className="map-search-field">
             <Search size={17} aria-hidden="true" />
@@ -107,7 +112,7 @@ export function MapPickerFrame({
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Enter address, area or PIN"
+              placeholder={f.searchPlaceholder}
               autoComplete="off"
               enterKeyHint="search"
               role="combobox"
@@ -127,7 +132,7 @@ export function MapPickerFrame({
             onClick={onSearch}
             disabled={searching || locating}
           >
-            {searching ? "Searching…" : "Search"}
+            {searching ? f.searchingButton : f.searchButton}
           </button>
         </div>
         {showDropdown ? (
@@ -135,7 +140,7 @@ export function MapPickerFrame({
             id="map-search-results"
             className="map-suggestions"
             role="listbox"
-            aria-label="Address suggestions"
+            aria-label={f.suggestionsAria}
           >
             {suggestions.map((suggestion, index) => (
               <button
@@ -156,12 +161,12 @@ export function MapPickerFrame({
             {searching && suggestions.length === 0 ? (
               <div className="map-suggestion-status" role="status">
                 <LoaderCircle size={15} className="spin" aria-hidden="true" />
-                Searching places…
+                {f.searchingPlaces}
               </div>
             ) : null}
             {!searching && searchError ? (
               <div className="map-suggestion-status is-error" role="alert">
-                {searchError}
+                {translateServerError(searchError, locale)}
               </div>
             ) : null}
           </div>
@@ -173,7 +178,7 @@ export function MapPickerFrame({
           ref={mapRef}
           className="map-canvas"
           role="region"
-          aria-label="Delivery location map. Tap the map to drop your delivery pin, or use the current location button."
+          aria-label={f.mapAria}
         />
         <button
           type="button"
@@ -186,11 +191,11 @@ export function MapPickerFrame({
           ) : (
             <LocateFixed size={16} aria-hidden="true" />
           )}
-          {locating ? "Locating…" : "Use my current location"}
+          {locating ? f.locating : f.useMyLocation}
         </button>
         {!hasPin ? (
           <div className="map-hint" aria-hidden="true">
-            Tap the map to drop your delivery pin
+            {f.tapHint}
           </div>
         ) : null}
       </div>
@@ -199,8 +204,11 @@ export function MapPickerFrame({
         <span className="map-coords">
           <MapPin size={15} aria-hidden="true" />
           {hasPin && lat !== null && lng !== null
-            ? `Pinned at ${lat.toFixed(5)}, ${lng.toFixed(5)}`
-            : "No pin dropped yet"}
+            ? formatMessage(f.pinnedAt, {
+                lat: lat.toFixed(5),
+                lng: lng.toFixed(5),
+              })
+            : f.noPin}
         </span>
         <span className="map-provider">{providerLabel}</span>
       </div>

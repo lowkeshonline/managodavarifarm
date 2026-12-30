@@ -1,24 +1,24 @@
 import { Heart, Leaf, MapPin, ShieldCheck } from "lucide-react";
+import { getI18n } from "@/lib/i18n/server";
 import { cn } from "@/lib/format";
 
-const TRUST_ITEMS = [
-  { label: "100% Natural", Icon: Leaf },
-  { label: "Farm Fresh", Icon: ShieldCheck },
-  { label: "Fresh Local Delivery", Icon: MapPin },
-  { label: "Healthy Choice", Icon: Heart },
-] as const;
+const TRUST_ICONS = [Leaf, ShieldCheck, MapPin, Heart] as const;
 
-export function TrustStrip({ className }: { className?: string }) {
+export async function TrustStrip({ className }: { className?: string }) {
+  const { t } = await getI18n();
   return (
-    <ul className={cn("trust-strip", className)} aria-label="Why families trust Mana Godavari Farm">
-      {TRUST_ITEMS.map(({ label, Icon }) => (
-        <li key={label} className="trust-item">
-          <span className="trust-icon" aria-hidden="true">
-            <Icon size={21} strokeWidth={2.1} />
-          </span>
-          <span className="trust-label">{label}</span>
-        </li>
-      ))}
+    <ul className={cn("trust-strip", className)} aria-label={t.home.trust.aria}>
+      {t.home.trust.items.map((label, index) => {
+        const Icon = TRUST_ICONS[index] ?? Leaf;
+        return (
+          <li key={label} className="trust-item">
+            <span className="trust-icon" aria-hidden="true">
+              <Icon size={21} strokeWidth={2.1} />
+            </span>
+            <span className="trust-label">{label}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

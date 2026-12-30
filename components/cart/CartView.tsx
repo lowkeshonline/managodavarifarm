@@ -16,7 +16,14 @@ import {
   cartSubtotalPaise,
   resolveCartLines,
 } from "@/lib/cart-pricing";
-import { cn, formatINR, packLabel } from "@/lib/format";
+import { cn, formatINR } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import { formatMessage } from "@/lib/i18n/config";
+import {
+  translateDeliveryAreas,
+  translateDeliveryEstimate,
+  translateProductName,
+} from "@/lib/i18n/dynamic";
 import type { Product, StoreSettings } from "@/lib/types";
 
 interface CartViewProps {
@@ -25,6 +32,7 @@ interface CartViewProps {
 }
 
 export function CartView({ products, settings }: CartViewProps) {
+  const { locale, t } = useI18n();
   const ready = useCartReady();
   const lines = useCartLines();
 
@@ -34,14 +42,14 @@ export function CartView({ products, settings }: CartViewProps) {
         <div className="container">
           <div className="page-heading">
             <div>
-              <span className="section-kicker">Almost there</span>
-              <h1>Your Cart</h1>
-              <p>Review your items before checkout.</p>
+              <span className="section-kicker">{t.cart.loadingKicker}</span>
+              <h1>{t.cart.title}</h1>
+              <p>{t.cart.lead}</p>
             </div>
           </div>
           <div className="cart-loading" role="status" aria-live="polite">
             <span className="spinner" aria-hidden="true" />
-            Loading your cart…
+            {t.cart.loading}
           </div>
         </div>
       </div>
@@ -65,14 +73,11 @@ export function CartView({ products, settings }: CartViewProps) {
             <span className="empty-cart-icon" aria-hidden="true">
               <ShoppingBasket size={34} />
             </span>
-            <span className="section-kicker">Your cart</span>
-            <h1>Your cart is feeling light</h1>
-            <p>
-              Add a pack of fresh farm eggs and we&apos;ll bring them straight to your
-              doorstep.
-            </p>
+            <span className="section-kicker">{t.cart.emptyKicker}</span>
+            <h1>{t.cart.emptyTitle}</h1>
+            <p>{t.cart.emptyText}</p>
             <Link href="/eggs" className="btn btn-primary btn-lg">
-              Browse Our Eggs
+              {t.common.browseEggs}
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -86,23 +91,27 @@ export function CartView({ products, settings }: CartViewProps) {
       <div className="container">
         <div className="page-heading">
           <div>
-            <span className="section-kicker">Almost there</span>
-            <h1>Your Cart</h1>
-            <p>Review your items before checkout.</p>
+            <span className="section-kicker">{t.cart.loadingKicker}</span>
+            <h1>{t.cart.title}</h1>
+            <p>{t.cart.lead}</p>
           </div>
           <Link href="/eggs" className="text-link">
-            + Add more eggs
+            {t.cart.addMore}
           </Link>
         </div>
 
         <div className="cart-layout">
           <div className="cart-main">
-            <ul className="cart-list" aria-label="Cart items">
+            <ul className="cart-list" aria-label={t.cart.itemsAria}>
               {resolved.map((line) => {
                 const { product, quantity, unavailable } = line;
-                const name = product
-                  ? `${product.name} (${packLabel(product.packSize)})`
-                  : "Unavailable item";
+                const packText = product
+                  ? formatMessage(t.common.packLabel, { count: product.packSize })
+                  : "";
+                const productName = product
+                  ? translateProductName(product.name, product.slug, locale)
+                  : t.cart.unavailableItem;
+                const name = product ? `${productName} (${packText})` : t.cart.unavailableItem;
                 return (
                   <li
                     key={line.productId}
@@ -112,7 +121,10 @@ export function CartView({ products, settings }: CartViewProps) {
                       {product ? (
                         <Image
                           src={product.imageUrl}
-                          alt={`${product.name} — ${packLabel(product.packSize)}`}
+                          alt={formatMessage(t.cart.imageAlt, {
+                            name: productName,
+                            pack: packText,
+                          })}
                           width={120}
                           height={90}
                           sizes="120px"
@@ -127,21 +139,23 @@ export function CartView({ products, settings }: CartViewProps) {
                     </div>
 
                     <div className="cart-item-info">
-                      <h2 className="cart-item-name">{product ? product.name : name}</h2>
+                      <h2 className="cart-item-name">{name}</h2>
                       {product ? (
                         <p className="cart-item-meta">
-                          {packLabel(product.packSize)} · {formatINR(product.pricePaise)} per
-                          pack
+                          {formatMessage(t.cart.itemMeta, {
+                            pack: packText,
+                            price: formatINR(product.pricePaise),
+                          })}
                         </p>
                       ) : (
-                        <p className="cart-item-meta">This item is no longer in our catalog.</p>
+                        <p className="cart-item-meta">{t.cart.noLongerInCatalog}</p>
                       )}
                       {!product ? null : unavailable ? (
-                        <span className="badge badge-danger">No longer available</span>
+                        <span className="badge badge-danger">{t.cart.noLongerAvailable}</span>
                       ) : (
                         <span className="badge badge-success">
                           <span className="badge-dot" aria-hidden="true" />
-                          In stock
+                          {t.cart.inStock}
                         </span>
                       )}
                     </div>
@@ -159,7 +173,7 @@ export function CartView({ products, settings }: CartViewProps) {
                         type="button"
                         className="icon-btn cart-remove-btn"
                         onClick={() => removeFromCart(line.productId)}
-                        aria-label={`Remove ${name} from cart`}
+                        aria-label={formatMessage(t.cart.removeAria, { name })}
                       >
                         <Trash2 size={17} aria-hidden="true" />
                       </button>
@@ -175,8 +189,7 @@ export function CartView({ products, settings }: CartViewProps) {
 
             {hasUnavailable ? (
               <div className="notice notice-warning" role="status">
-                Some items in your cart are no longer available and won&apos;t be included in
-                your order. Remove them or continue with the available items.
+                {t.cart.unavailableNotice}
               </div>
             ) : null}
 
@@ -185,58 +198,64 @@ export function CartView({ products, settings }: CartViewProps) {
                 <Truck size={20} />
               </span>
               <div>
-                <strong>Fresh local delivery</strong>
+                <strong>{t.cart.deliveryTitle}</strong>
                 <span>
-                  {settings.deliveryAreas} · {settings.deliveryEstimate}
+                  {formatMessage(t.cart.deliveryMeta, {
+                    areas: translateDeliveryAreas(settings.deliveryAreas, locale),
+                    estimate: translateDeliveryEstimate(settings.deliveryEstimate, locale),
+                  })}
                 </span>
               </div>
             </div>
           </div>
 
-          <aside className="summary-card" aria-label="Order summary">
-            <h2 className="summary-title">Order Summary</h2>
+          <aside className="summary-card" aria-label={t.cart.summaryAria}>
+            <h2 className="summary-title">{t.cart.summaryTitle}</h2>
             <dl className="summary-rows">
               <div className="summary-row">
                 <dt>
-                  Items ({itemCount} {itemCount === 1 ? "pack" : "packs"})
+                  {formatMessage(t.common.itemsCount, {
+                    count: itemCount,
+                    unit: itemCount === 1 ? t.common.packSingular : t.common.packPlural,
+                  })}
                 </dt>
                 <dd>{formatINR(subtotalPaise)}</dd>
               </div>
               <div className="summary-row">
-                <dt>Delivery</dt>
+                <dt>{t.common.delivery}</dt>
                 <dd className={deliveryFeePaise === 0 ? "free-text" : undefined}>
-                  {deliveryFeePaise === 0 ? "FREE" : formatINR(deliveryFeePaise)}
+                  {deliveryFeePaise === 0 ? t.common.free : formatINR(deliveryFeePaise)}
                 </dd>
               </div>
             </dl>
             <div className="summary-total">
-              <span>Total</span>
+              <span>{t.common.total}</span>
               <strong>{formatINR(totalPaise)}</strong>
             </div>
 
             {!settings.acceptingOrders ? (
               <p className="summary-warning" role="status">
-                We&apos;re not accepting new orders right now. Please check back soon.
+                {t.cart.pausedWarning}
               </p>
             ) : null}
 
             {canCheckout ? (
               <Link href="/checkout" className="btn btn-primary btn-block btn-lg">
-                Proceed to Checkout
+                {t.cart.proceed}
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
             ) : (
               <button type="button" className="btn btn-primary btn-block btn-lg" disabled>
-                Proceed to Checkout
+                {t.cart.proceed}
               </button>
             )}
 
             <p className="summary-note">
               <ShieldCheck size={15} aria-hidden="true" />
-              No account needed. Pay via UPI on the next step.
+              {t.cart.summaryNote}
             </p>
             <Link href="/eggs" className="summary-continue">
-              Continue shopping
+              {t.cart.continueShopping}
             </Link>
           </aside>
         </div>

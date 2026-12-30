@@ -1,46 +1,46 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope } from "next/font/google";
+import { Fraunces, Mandali, Manrope } from "next/font/google";
+import { getI18n } from "@/lib/i18n/server";
 import "./globals.css";
 
 const displayFont = Fraunces({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-display-latin",
   display: "swap",
 });
 
 const bodyFont = Manrope({
   subsets: ["latin"],
-  variable: "--font-body",
+  variable: "--font-body-latin",
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Mana Godavari Farm | Fresh & Healthy Country Eggs",
-    template: "%s | Mana Godavari Farm",
-  },
-  description:
-    "Order farm-fresh, 100% natural country eggs from Mana Godavari Farm in Andhra Pradesh. Delivered to Rajahmundry, Kakinada and selected areas in Hyderabad. Simple UPI payment and no account needed.",
-  applicationName: "Mana Godavari Farm",
-  keywords: [
-    "Mana Godavari Farm",
-    "country eggs",
-    "farm fresh eggs",
-    "egg delivery Rajahmundry",
-    "egg delivery Kakinada",
-    "egg delivery Hyderabad",
-    "Rajahmundry eggs",
-    "natu kodi eggs",
-  ],
-  openGraph: {
-    title: "Mana Godavari Farm | Fresh & Healthy Country Eggs",
-    description:
-      "Farm-fresh country eggs from our Godavari farm, delivered to Rajahmundry, Kakinada and selected areas in Hyderabad. Order online with UPI.",
-    type: "website",
-    locale: "en_IN",
-    siteName: "Mana Godavari Farm",
-  },
-};
+const teluguFont = Mandali({
+  subsets: ["telugu"],
+  weight: "400",
+  variable: "--font-telugu",
+  display: "swap",
+});
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: {
+      default: t.meta.defaultTitle,
+      template: t.meta.titleTemplate,
+    },
+    description: t.meta.description,
+    applicationName: t.meta.applicationName,
+    keywords: t.meta.keywords,
+    openGraph: {
+      title: t.meta.ogTitle,
+      description: t.meta.ogDescription,
+      type: "website",
+      locale: t.meta.ogLocale,
+      siteName: t.meta.siteName,
+    },
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -48,11 +48,15 @@ export const viewport: Viewport = {
   themeColor: "#1e4d2b",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const { locale } = await getI18n();
   return (
-    <html lang="en" className={`${displayFont.variable} ${bodyFont.variable}`}>
+    <html
+      lang={locale}
+      className={`${displayFont.variable} ${bodyFont.variable} ${teluguFont.variable}`}
+    >
       <body>{children}</body>
     </html>
   );

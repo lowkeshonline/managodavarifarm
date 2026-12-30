@@ -5,6 +5,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { clearCartOnPaymentArrival } from "@/lib/cart-store";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
+import { translateServerError } from "@/lib/i18n/dynamic";
 import type { PaymentStatus } from "@/lib/types";
 
 interface PaymentReferenceFormProps {
@@ -19,6 +21,7 @@ export function PaymentReferenceForm({
   initialReference,
 }: PaymentReferenceFormProps) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [reference, setReference] = useState(initialReference ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -34,9 +37,7 @@ export function PaymentReferenceForm({
     return (
       <div className="pay-ref-done">
         <CheckCircle2 size={18} aria-hidden="true" />
-        {paymentStatus === "paid"
-          ? "Your payment has been verified. Nothing more to do."
-          : "This payment has been marked as refunded. Contact us if you have any questions."}
+        {paymentStatus === "paid" ? t.pay.form.paidDone : t.pay.form.refundedDone}
       </div>
     );
   }
@@ -48,11 +49,11 @@ export function PaymentReferenceForm({
 
     const cleaned = reference.replace(/\s+/g, "").toUpperCase();
     if (cleaned.length < 8) {
-      setError("Enter the UPI reference / UTR number from your payment app (at least 8 characters).");
+      setError(t.pay.form.errMin);
       return;
     }
     if (!/^[A-Za-z0-9]+$/.test(cleaned)) {
-      setError("Use only letters and numbers from your payment reference.");
+      setError(t.pay.form.errChars);
       return;
     }
 
@@ -65,14 +66,18 @@ export function PaymentReferenceForm({
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
-        setError(data.error ?? "We couldn't save your payment reference. Please try again.");
+        setError(
+          data.error
+            ? translateServerError(data.error, locale)
+            : t.pay.form.errSaveFallback,
+        );
         setSubmitting(false);
         return;
       }
       router.push(`/order/${orderId}?submitted=1`);
       router.refresh();
     } catch {
-      setError("Network error. Please check your connection and try again.");
+      setError(t.pay.form.errNetwork);
       setSubmitting(false);
     }
   };
@@ -81,13 +86,12 @@ export function PaymentReferenceForm({
     <form className="pay-ref-form" onSubmit={handleSubmit} noValidate>
       {previouslyFailed ? (
         <div className="notice notice-error" role="status">
-          We couldn&apos;t verify the previous payment. If money was debited from your account,
-          enter the correct UTR below or contact us — we&apos;ll sort it out.
+          {t.pay.form.failedNotice}
         </div>
       ) : null}
 
       <label htmlFor="payment-reference" className="form-label">
-        UPI Reference / UTR Number <span className="req">*</span>
+        {t.pay.form.referenceLabel} <span className="req">*</span>
       </label>
       <div className="pay-ref-row">
         <input
@@ -95,7 +99,7 @@ export function PaymentReferenceForm({
           name="reference"
           type="text"
           className={cn("input", error && "has-error")}
-          placeholder="e.g. 402318765432"
+          placeholder={t.pay.form.referencePlaceholder}
           value={reference}
           onChange={(event) => {
             setReference(event.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 24));
@@ -118,12 +122,12 @@ export function PaymentReferenceForm({
           {submitting ? (
             <>
               <span className="spinner spinner-light" aria-hidden="true" />
-              Submitting…
+              {t.pay.form.submitting}
             </>
           ) : awaiting ? (
-            "Update Reference"
+            t.pay.form.updateReference
           ) : (
-            "Submit Reference"
+            t.pay.form.submitReference
           )}
         </button>
       </div>
@@ -134,26 +138,23 @@ export function PaymentReferenceForm({
         </p>
       ) : (
         <p className="field-help" id="payment-reference-help">
-          You&apos;ll find the 12-digit UTR / UPI reference in your payment app&apos;s
-          transaction details or SMS. Submitting it does not mark the order paid — our team
-          verifies it first.
+          {t.pay.form.referenceHelp}
         </p>
       )}
 
       {awaiting ? (
         <p className="pay-ref-status" role="status">
           <ShieldCheck size={16} aria-hidden="true" />
-          Reference received — verification is pending. You can correct the reference above if
-          you made a typo.
+          {t.pay.form.awaitingStatus}
         </p>
       ) : null}
 
       <p className="pay-ref-help">
-        Paid but the app didn&apos;t show a reference?{" "}
+        {t.pay.form.paidNoRefBefore}
         <a href={`/support?order=${encodeURIComponent(orderId)}`}>
-          Contact support with your order details
+          {t.pay.form.contactSupportLink}
         </a>
-        .
+        {t.pay.form.paidNoRefAfter}
       </p>
     </form>
   );

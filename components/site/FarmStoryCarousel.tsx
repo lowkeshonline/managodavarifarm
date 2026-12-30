@@ -3,35 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Pause, Play, Sprout } from "lucide-react";
+import { formatMessage } from "@/lib/i18n/config";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/format";
 
 const SLIDE_DURATION_MS = 5000;
 
-const STORY_SLIDES = [
-  {
-    title: "It all started in Kakinada.",
-    text: "I was born and raised in Kakinada, Andhra Pradesh. Growing up here gave me a deep connection to our people, our food and our roots.",
-  },
-  {
-    title: "From Bengaluru to the Godavari.",
-    text: "After completing my B.Tech at Aditya University, Surampalem, I moved to Bengaluru to work in the IT industry. But I always wanted to build something of my own, closer to home.",
-  },
-  {
-    title: "Choosing passion over a corporate career.",
-    text: "I left my IT job to start Mana Godavari Farm. My vision was simple: connect with trusted local poultry farms and bring fresh, quality eggs directly to families at honest, affordable prices.",
-  },
-  {
-    title: "Good eggs. Fair prices. Honest relationships.",
-    text: "We work with selected farm partners to source fresh, quality eggs at competitive prices. My goal is to make good-quality eggs accessible to every household across our community.",
-  },
-  {
-    title: "Thank you for being part of our journey.",
-    text: "— Sriram",
-    signature: true,
-  },
-] as const;
-
 export function FarmStoryCarousel() {
+  const { t } = useI18n();
+  const slides = t.story.slides;
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   const [paused, setPaused] = useState(false);
@@ -40,23 +20,23 @@ export function FarmStoryCarousel() {
 
   const goTo = useCallback(
     (target: number) => {
-      const next = ((target % STORY_SLIDES.length) + STORY_SLIDES.length) % STORY_SLIDES.length;
-      setDirection(next === (index - 1 + STORY_SLIDES.length) % STORY_SLIDES.length ? "prev" : "next");
+      const next = ((target % slides.length) + slides.length) % slides.length;
+      setDirection(next === (index - 1 + slides.length) % slides.length ? "prev" : "next");
       setIndex(next);
       setCycle((value) => value + 1);
     },
-    [index],
+    [index, slides.length],
   );
 
   useEffect(() => {
     if (paused) return;
     const timer = window.setTimeout(() => {
       setDirection("next");
-      setIndex((current) => (current + 1) % STORY_SLIDES.length);
+      setIndex((current) => (current + 1) % slides.length);
       setCycle((value) => value + 1);
     }, SLIDE_DURATION_MS);
     return () => window.clearTimeout(timer);
-  }, [index, cycle, paused]);
+  }, [index, cycle, paused, slides.length]);
 
   function togglePaused() {
     setPaused((value) => !value);
@@ -81,7 +61,7 @@ export function FarmStoryCarousel() {
         className="story-card"
         role="region"
         aria-roledescription="carousel"
-        aria-label="Our farm story"
+        aria-label={t.story.regionAria}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={() => {
@@ -92,7 +72,7 @@ export function FarmStoryCarousel() {
           <div className="story-card-top">
             <span className="eyebrow-pill eyebrow-pill-light">
               <Sprout size={15} aria-hidden="true" />
-              Our Farm Story
+              {t.story.eyebrow}
             </span>
           </div>
 
@@ -100,7 +80,7 @@ export function FarmStoryCarousel() {
             className={cn("story-slides", direction === "prev" && "is-prev")}
             aria-live={paused ? "polite" : "off"}
           >
-            {STORY_SLIDES.map((slide, slideIndex) => {
+            {slides.map((slide, slideIndex) => {
               const active = slideIndex === index;
               return (
                 <article
@@ -109,10 +89,13 @@ export function FarmStoryCarousel() {
                   aria-hidden={!active}
                   role="group"
                   aria-roledescription="slide"
-                  aria-label={`${slideIndex + 1} of ${STORY_SLIDES.length}`}
+                  aria-label={formatMessage(t.story.slideCounter, {
+                    current: slideIndex + 1,
+                    total: slides.length,
+                  })}
                 >
                   <h2 className="story-slide-title">{slide.title}</h2>
-                  {"signature" in slide ? (
+                  {slideIndex === slides.length - 1 ? (
                     <p className="story-slide-signature">{slide.text}</p>
                   ) : (
                     <p className="story-slide-text">{slide.text}</p>
@@ -123,13 +106,16 @@ export function FarmStoryCarousel() {
           </div>
 
           <div className="story-controls">
-            <div className="story-dots" role="group" aria-label="Choose a story slide">
-              {STORY_SLIDES.map((slide, slideIndex) => (
+            <div className="story-dots" role="group" aria-label={t.story.dotsAria}>
+              {slides.map((slide, slideIndex) => (
                 <button
                   key={slide.title}
                   type="button"
                   className={cn("story-dot", slideIndex === index && "is-active")}
-                  aria-label={`Show slide ${slideIndex + 1}: ${slide.title}`}
+                  aria-label={formatMessage(t.story.chooseSlideAria, {
+                    number: slideIndex + 1,
+                    title: slide.title,
+                  })}
                   aria-current={slideIndex === index ? "true" : undefined}
                   onClick={() => goTo(slideIndex)}
                 />
@@ -138,13 +124,13 @@ export function FarmStoryCarousel() {
             <div className="story-nav">
               <span className="story-slide-count" aria-hidden="true">
                 <strong>{String(index + 1).padStart(2, "0")}</strong>
-                <span> / {String(STORY_SLIDES.length).padStart(2, "0")}</span>
+                <span> / {String(slides.length).padStart(2, "0")}</span>
               </span>
               <div className="story-actions">
                 <button
                   type="button"
                   className="story-arrow"
-                  aria-label="Previous slide"
+                  aria-label={t.story.prevSlide}
                   onClick={() => goTo(index - 1)}
                 >
                   <ChevronLeft size={18} aria-hidden="true" />
@@ -152,7 +138,7 @@ export function FarmStoryCarousel() {
                 <button
                   type="button"
                   className="story-arrow story-play-toggle"
-                  aria-label={paused ? "Play slideshow" : "Pause slideshow"}
+                  aria-label={paused ? t.story.playSlideshow : t.story.pauseSlideshow}
                   onClick={togglePaused}
                 >
                   {paused ? (
@@ -164,7 +150,7 @@ export function FarmStoryCarousel() {
                 <button
                   type="button"
                   className="story-arrow"
-                  aria-label="Next slide"
+                  aria-label={t.story.nextSlide}
                   onClick={() => goTo(index + 1)}
                 >
                   <ChevronRight size={18} aria-hidden="true" />
@@ -186,7 +172,7 @@ export function FarmStoryCarousel() {
           <div className="story-founder-photo">
             <Image
               src="/images/founder-sriram.png"
-              alt="Sriram, founder of Mana Godavari Farm"
+              alt={t.story.founderAlt}
               width={705}
               height={849}
               sizes="(max-width: 860px) 100vw, 640px"
@@ -194,8 +180,8 @@ export function FarmStoryCarousel() {
             />
           </div>
           <div className="story-founder-caption">
-            <strong>Sriram</strong>
-            <span>Founder, Mana Godavari Farm</span>
+            <strong>{t.story.founderName}</strong>
+            <span>{t.story.founderRole}</span>
           </div>
         </div>
 

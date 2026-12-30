@@ -3,23 +3,26 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { OrderProgress } from "@/components/order/OrderProgress";
 import { ArrowRight, PackageSearch, Search, ShieldCheck } from "lucide-react";
-import { cn, formatDateKey, PAYMENT_STATUS_LABELS } from "@/lib/format";
+import { cn, formatDateKey } from "@/lib/format";
+import { getI18n } from "@/lib/i18n/server";
 import { getOrderByReference } from "@/lib/orders";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-  title: "Track Your Order",
-  description:
-    "Check the status of your Mana Godavari Farm order using your Order ID — no account or login needed.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    robots: { index: false, follow: false },
+    title: t.meta.track.title,
+    description: t.meta.track.description,
+  };
+}
 
 interface TrackPageProps {
   searchParams: Promise<{ order?: string | string[] }>;
 }
 
 export default async function TrackPage({ searchParams }: TrackPageProps) {
-  const query = await searchParams;
+  const [{ t, locale }, query] = await Promise.all([getI18n(), searchParams]);
   const rawValue = typeof query.order === "string" ? query.order : "";
   const submitted = rawValue.trim().slice(0, 64);
   let order = null;
@@ -27,7 +30,7 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
 
   if (query.order !== undefined) {
     if (!submitted) {
-      error = "Enter your Order ID to check the status of your order.";
+      error = t.track.errors.empty;
     } else {
       const headerList = await headers();
       const forwarded = headerList.get("x-forwarded-for")?.split(",")[0]?.trim();
@@ -35,12 +38,11 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
       const limit = checkRateLimit(`track-order:${clientIp}`, 20, 10 * 60 * 1000);
 
       if (!limit.allowed) {
-        error = "Too many order lookups. Please wait a few minutes and try again.";
+        error = t.track.errors.rateLimit;
       } else {
         order = await getOrderByReference(submitted);
         if (!order) {
-          error =
-            "We couldn't find an order with that ID. Please check the Order ID from your confirmation page and try again.";
+          error = t.track.errors.notFound;
         }
       }
     }
@@ -52,14 +54,11 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
         <div className="container page-hero-inner">
           <span className="eyebrow-pill">
             <PackageSearch size={15} aria-hidden="true" />
-            No login needed
+            {t.track.eyebrow}
           </span>
-          <h1 className="page-hero-title">Track Your Order</h1>
-          <p className="page-hero-lead">Check your order status with your Order ID</p>
-          <p className="page-hero-text">
-            Placed your order without creating an account? Enter the Order ID from your
-            confirmation page to see the latest delivery and payment status.
-          </p>
+          <h1 className="page-hero-title">{t.track.title}</h1>
+          <p className="page-hero-lead">{t.track.lead}</p>
+          <p className="page-hero-text">{t.track.text}</p>
         </div>
       </section>
 
@@ -67,23 +66,39 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
         <div className="container">
           <div className="track-layout">
             <section className="track-card" aria-labelledby="track-heading">
-              <h2 id="track-heading">Check your order status</h2>
+              <h2 id="track-heading">{t.track.cardTitle}</h2>
               <p className="track-lead">
-                Your Order ID looks like <strong>MGF-261223-AB12</strong> and is shown on
-                your payment screen and order confirmation.
+                {t.track.cardLead
+                  .split("{example}")
+                  .map((part, index, parts) => (
+                    <span key={index}>
+                      {part}
+                      {index < parts.length - 1 ? <strong>MGF-261223-AB12</strong> : null}
+                    </span>
+                  ))}
               </p>
 
               {order && (
                 <div role="status">
                   <h3>{order.orderNumber}</h3>
-                  <OrderProgress status={order.orderStatus} />
-                  <p>Payment · {PAYMENT_STATUS_LABELS[order.paymentStatus]}</p>
+                  <OrderProgress status={order.orderStatus} locale={locale} />
+                  <p>
+                    {t.track.paymentLine.replace(
+                      "{status}",
+                      t.status.payment[order.paymentStatus],
+                    )}
+                  </p>
                   {order.orderStatus !== "cancelled" && order.paymentStatus === "paid" && (
-                    <p>{order.estimatedDeliveryDate
-                      ? `Estimated delivery · ${formatDateKey(order.estimatedDeliveryDate)}`
-                      : "Delivery date pending"}</p>
+                    <p>
+                      {order.estimatedDeliveryDate
+                        ? t.track.estimatedDelivery.replace(
+                            "{date}",
+                            formatDateKey(order.estimatedDeliveryDate, locale),
+                          )
+                        : t.track.deliveryPending}
+                    </p>
                   )}
-                  <p className="field-help">Use your private confirmation link for full details and payment changes.</p>
+                  <p className="field-help">{t.track.privateLinkHelp}</p>
                 </div>
               )}
 
@@ -96,7 +111,7 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
 
                 <div className="form-field">
                   <label htmlFor="track-order" className="form-label">
-                    Order ID <span className="req">*</span>
+                    {t.track.form.label} <span className="req">*</span>
                   </label>
                   <div className="track-form-row">
                     <input
@@ -104,7 +119,7 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
                       name="order"
                       type="text"
                       className={cn("input", error && "has-error")}
-                      placeholder="MGF-261223-AB12"
+                      placeholder={t.track.form.placeholder}
                       defaultValue={submitted}
                       autoComplete="off"
                       autoCapitalize="characters"
@@ -116,12 +131,12 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
                     />
                     <button type="submit" className="btn btn-primary">
                       <Search size={17} aria-hidden="true" />
-                      Check Status
+                      {t.track.form.submit}
                     </button>
                   </div>
                   {!error ? (
                     <p className="field-help" id="track-order-help">
-                      You can enter the Order ID with or without the dashes.
+                      {t.track.form.help}
                     </p>
                   ) : null}
                 </div>
@@ -129,7 +144,7 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
 
               <div className="track-actions">
                 <Link href="/eggs" className="text-link">
-                  Order more eggs
+                  {t.track.orderMore}
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
               </div>
@@ -139,16 +154,16 @@ export default async function TrackPage({ searchParams }: TrackPageProps) {
               <span className="track-help-icon" aria-hidden="true">
                 <ShieldCheck size={24} />
               </span>
-              <h2 id="track-help-heading">Where do I find my Order ID?</h2>
+              <h2 id="track-help-heading">{t.track.helpTitle}</h2>
               <ul className="track-help-list">
-                <li>It is shown on your payment page and order confirmation screen.</li>
-                <li>It is also used as the note in your UPI payment request.</li>
-                <li>It looks like MGF-261223-AB12.</li>
+                {t.track.helpList.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
               <p className="track-help-foot">
-                Lost your Order ID or need help with a payment?{" "}
+                {t.track.helpFootBefore}
                 <Link href="/support" className="text-link">
-                  Contact support
+                  {t.track.helpFootLink}
                 </Link>
               </p>
             </aside>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
+import { translateServerError } from "@/lib/i18n/dynamic";
 
 export interface AddressSuggestion {
   lat: number;
@@ -17,9 +19,6 @@ export type AddressSearchFn = (query: string) => Promise<AddressSuggestion[]>;
 
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 400;
-const NO_RESULTS_ERROR = "No place found. Try a nearby town or pincode.";
-const DEFAULT_ERROR =
-  "Search is unavailable right now. Please tap the map to drop your pin instead.";
 
 /**
  * Debounced address suggestions for both map providers. Results are cached per
@@ -27,6 +26,7 @@ const DEFAULT_ERROR =
  * the customer typed.
  */
 export function useAddressSuggestions(search: AddressSearchFn) {
+  const { locale, t } = useI18n();
   const [query, setQueryState] = useState("");
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -71,7 +71,7 @@ export function useAddressSuggestions(search: AddressSearchFn) {
     const cacheKey = q.toLowerCase();
     const cached = cacheRef.current.get(cacheKey);
     if (cached) {
-      const cachedError = cached.length > 0 ? null : NO_RESULTS_ERROR;
+      const cachedError = cached.length > 0 ? null : t.map.noResults;
       setSuggestions(cached);
       setOpen(true);
       setLoading(false);
@@ -90,7 +90,7 @@ export function useAddressSuggestions(search: AddressSearchFn) {
       const results = (await searchRef.current(q)).slice(0, 5);
       if (seq !== requestSeqRef.current) return { results: [], error: null };
       cacheRef.current.set(cacheKey, results);
-      const searchError = results.length > 0 ? null : NO_RESULTS_ERROR;
+      const searchError = results.length > 0 ? null : t.map.noResults;
       setSuggestions(results);
       setOpen(true);
       setActiveIndex(-1);
@@ -98,8 +98,9 @@ export function useAddressSuggestions(search: AddressSearchFn) {
       return { results, error: searchError };
     } catch (err) {
       if (seq !== requestSeqRef.current) return { results: [], error: null };
-      const message =
-        err instanceof Error && err.message.trim() ? err.message : DEFAULT_ERROR;
+      const rawMessage =
+        err instanceof Error && err.message.trim() ? err.message : t.map.searchUnavailable;
+      const message = translateServerError(rawMessage, locale);
       setSuggestions([]);
       setOpen(true);
       setActiveIndex(-1);
@@ -108,7 +109,7 @@ export function useAddressSuggestions(search: AddressSearchFn) {
     } finally {
       if (seq === requestSeqRef.current) setLoading(false);
     }
-  }, []);
+  }, [locale, t]);
 
   const cancelPending = useCallback(() => {
     requestSeqRef.current += 1;

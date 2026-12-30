@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { formatNominatimAddress, NOMINATIM_USER_AGENT } from "@/lib/geo";
+import { translateServerError } from "@/lib/i18n/dynamic";
+import { getRequestLocale } from "@/lib/i18n/server";
 import { checkRateLimit, getClientKey } from "@/lib/rate-limit";
 import { geoSearchSchema } from "@/lib/validation";
 
@@ -14,10 +16,14 @@ interface NominatimSearchItem {
 
 /** Place search for the fallback map, biased towards Andhra Pradesh and Telangana. */
 export async function GET(request: Request) {
+  const locale = getRequestLocale(request);
   const limit = checkRateLimit(getClientKey(request, "geo-search"), 30, 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
-      { results: [], error: "Too many searches. Please wait a moment." },
+      {
+        results: [],
+        error: translateServerError("Too many searches. Please wait a moment.", locale),
+      },
       { status: 429 },
     );
   }
@@ -26,7 +32,10 @@ export async function GET(request: Request) {
   const parsed = geoSearchSchema.safeParse({ q: url.searchParams.get("q") ?? "" });
   if (!parsed.success) {
     return NextResponse.json(
-      { results: [], error: "Type a village, area or pincode." },
+      {
+        results: [],
+        error: translateServerError("Type a village, area or pincode.", locale),
+      },
       { status: 400 },
     );
   }
@@ -49,7 +58,13 @@ export async function GET(request: Request) {
     });
     if (!response.ok) {
       return NextResponse.json(
-        { results: [], error: "Location search is unavailable. Pin your location on the map." },
+        {
+          results: [],
+          error: translateServerError(
+            "Location search is unavailable. Pin your location on the map.",
+            locale,
+          ),
+        },
         { status: 502 },
       );
     }
@@ -73,7 +88,13 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("[api/geo/search] lookup failed:", error);
     return NextResponse.json(
-      { results: [], error: "Location search is unavailable. Pin your location on the map." },
+      {
+        results: [],
+        error: translateServerError(
+          "Location search is unavailable. Pin your location on the map.",
+          locale,
+        ),
+      },
       { status: 502 },
     );
   }

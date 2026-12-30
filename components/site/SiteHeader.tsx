@@ -6,6 +6,9 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Menu, ShoppingBasket, X } from "lucide-react";
 import { useCartCount, useCartReady } from "@/lib/cart-store";
+import { formatMessage } from "@/lib/i18n/config";
+import { useI18n } from "@/lib/i18n/client";
+import { LanguageSwitcher } from "@/components/site/LanguageSwitcher";
 import { cn } from "@/lib/format";
 import { InstagramIcon } from "@/components/site/InstagramIcon";
 
@@ -14,19 +17,20 @@ interface SiteHeaderProps {
   instagramUrl?: string;
 }
 
-const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/eggs", label: "Our Eggs" },
-  { href: "/track", label: "Track Order" },
-  { href: "/#about", label: "About Us" },
-  { href: "/support", label: "Support" },
-] as const;
-
 export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
   const pathname = usePathname();
+  const { locale, t, setLocale } = useI18n();
   const cartCount = useCartCount();
   const cartReady = useCartReady();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const navLinks = [
+    { href: "/", label: t.nav.home },
+    { href: "/eggs", label: t.nav.ourEggs },
+    { href: "/track", label: t.nav.trackOrder },
+    { href: "/#about", label: t.nav.aboutUs },
+    { href: "/support", label: t.nav.support },
+  ] as const;
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -37,7 +41,15 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
   };
 
   const orderHref = acceptingOrders ? "/eggs" : "/support";
-  const orderLabel = acceptingOrders ? "Order Now" : "Contact Us";
+  const orderLabel = acceptingOrders ? t.common.orderNow : t.common.contactUs;
+  const cartAria = cartReady
+    ? cartCount === 0
+      ? t.nav.cartAriaEmpty
+      : formatMessage(t.nav.cartAriaWithCount, {
+          count: cartCount,
+          unit: cartCount === 1 ? t.common.itemSingular : t.common.itemPlural,
+        })
+    : t.nav.cartAriaEmpty;
 
   return (
     <header className="site-header">
@@ -45,12 +57,12 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
         <Link
           href="/"
           className="brand"
-          aria-label="Mana Godavari Farm — home"
+          aria-label={t.nav.logoAria}
           onClick={() => setMenuOpen(false)}
         >
           <Image
             src="/images/mana-godavari-farm-logo.png"
-            alt="Mana Godavari Farm"
+            alt={t.nav.logoAlt}
             width={756}
             height={383}
             priority
@@ -58,8 +70,14 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
           />
         </Link>
 
-        <nav className="desktop-nav" aria-label="Primary">
-          {NAV_LINKS.map((link) => (
+        <LanguageSwitcher
+          locale={locale}
+          onChange={setLocale}
+          className="lang-switcher-center"
+        />
+
+        <nav className="desktop-nav" aria-label={t.nav.primaryAria}>
+          {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -75,27 +93,24 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
               className="nav-link nav-icon-link"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Mana Godavari Farm on Instagram (opens in a new tab)"
-              title="Instagram"
+              aria-label={t.nav.instagramAria}
+              title={t.nav.instagram}
             >
               <InstagramIcon size={18} />
             </a>
           ) : null}
+          <LanguageSwitcher locale={locale} onChange={setLocale} />
         </nav>
 
         <div className="header-actions">
           <Link
             href="/cart"
             className="cart-link"
-            aria-label={
-              cartReady
-                ? `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`
-                : "Cart"
-            }
+            aria-label={cartAria}
             onClick={() => setMenuOpen(false)}
           >
             <ShoppingBasket size={21} aria-hidden="true" />
-            <span className="cart-link-label">Cart</span>
+            <span className="cart-link-label">{t.nav.cart}</span>
             {cartReady && cartCount > 0 ? (
               <span className="cart-count" aria-hidden="true">
                 {cartCount > 99 ? "99+" : cartCount}
@@ -111,7 +126,7 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
           <button
             type="button"
             className="menu-toggle"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-label={menuOpen ? t.nav.closeMenu : t.nav.openMenu}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
             onClick={() => setMenuOpen((open) => !open)}
@@ -122,8 +137,8 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
       </div>
 
       <div id="mobile-nav" className={cn("mobile-nav", menuOpen && "is-open")}>
-        <nav className="container mobile-nav-inner" aria-label="Mobile">
-          {NAV_LINKS.map((link) => (
+        <nav className="container mobile-nav-inner" aria-label={t.nav.mobileAria}>
+          {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -139,11 +154,11 @@ export function SiteHeader({ acceptingOrders, instagramUrl }: SiteHeaderProps) {
               className="mobile-nav-link mobile-nav-instagram"
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Mana Godavari Farm on Instagram (opens in a new tab)"
+              aria-label={t.nav.instagramAria}
               onClick={() => setMenuOpen(false)}
             >
               <InstagramIcon size={18} />
-              Instagram
+              {t.nav.instagram}
             </a>
           ) : null}
           <Link

@@ -4,7 +4,14 @@ import Image from "next/image";
 import { Plus, Tag } from "lucide-react";
 import { QuantityStepper } from "@/components/site/QuantityStepper";
 import { addToCart, setCartQuantity, useCartLines } from "@/lib/cart-store";
-import { cn, formatINR, packLabel } from "@/lib/format";
+import { formatMessage } from "@/lib/i18n/config";
+import { useI18n } from "@/lib/i18n/client";
+import {
+  translateProductBadge,
+  translateProductDescription,
+  translateProductName,
+} from "@/lib/i18n/dynamic";
+import { cn, formatINR } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
 interface ProductCardProps {
@@ -14,10 +21,18 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, acceptingOrders, className }: ProductCardProps) {
+  const { locale, t } = useI18n();
   const lines = useCartLines();
   const quantity = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const available = product.isActive && acceptingOrders;
-  const displayName = `${product.name} (${packLabel(product.packSize)})`;
+  const productName = translateProductName(product.name, product.slug, locale);
+  const productDescription = translateProductDescription(
+    product.description,
+    product.slug,
+    locale,
+  );
+  const pack = formatMessage(t.common.packLabel, { count: product.packSize });
+  const displayName = `${productName} (${pack})`;
   const pricePerEggPaise = Math.round(product.pricePaise / product.packSize);
   const badges = product.badges ?? [];
 
@@ -26,7 +41,7 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
       <div className="product-media">
         <Image
           src={product.imageUrl}
-          alt={`${product.name} — ${packLabel(product.packSize)} of farm fresh country eggs`}
+          alt={formatMessage(t.product.imageAlt, { name: productName, pack })}
           width={520}
           height={388}
           sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 380px"
@@ -36,7 +51,7 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
         <span className="product-price-egg">
           <Tag size={13} aria-hidden="true" />
           <span>
-            <span className="product-price-egg-label">Price per egg</span>
+            <span className="product-price-egg-label">{t.product.pricePerEgg}</span>
             <strong>{formatINR(pricePerEggPaise)}</strong>
           </span>
         </span>
@@ -44,42 +59,46 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
 
       <div className="product-body">
         <div className="product-heading">
-          <h3 className="product-name">{product.name}</h3>
+          <h3 className="product-name">{productName}</h3>
           <p className="product-meta">
-            <span>{packLabel(product.packSize)}</span>
+            <span>{pack}</span>
             <span aria-hidden="true">·</span>
             <span className={cn("stock-label", available ? "is-in-stock" : "is-out")}>
               <span className="stock-dot" aria-hidden="true" />
-              {product.isActive ? (acceptingOrders ? "In stock" : "Ordering paused") : "Sold out"}
+              {product.isActive
+                ? acceptingOrders
+                  ? t.product.inStock
+                  : t.product.orderingPaused
+                : t.product.soldOut}
             </span>
           </p>
         </div>
 
         {badges.length > 0 ? (
-          <ul className="product-labels" aria-label="Product labels">
+          <ul className="product-labels" aria-label={t.product.labelsAria}>
             {badges.map((badge) => (
               <li key={badge} className="product-label">
-                {badge}
+                {translateProductBadge(badge, locale)}
               </li>
             ))}
           </ul>
         ) : null}
 
-        <p className="product-desc">{product.description}</p>
+        <p className="product-desc">{productDescription}</p>
 
         <div className="product-footer">
           <div className="product-price">
             <span className="price">{formatINR(product.pricePaise)}</span>
-            <span className="price-note">per pack</span>
+            <span className="price-note">{t.product.perPack}</span>
           </div>
 
           {!product.isActive ? (
             <button type="button" className="btn btn-subtle btn-product" disabled>
-              Sold Out
+              {t.product.soldOutButton}
             </button>
           ) : !acceptingOrders ? (
             <button type="button" className="btn btn-subtle btn-product" disabled>
-              Ordering Paused
+              {t.product.orderingPausedButton}
             </button>
           ) : quantity > 0 ? (
             <QuantityStepper
@@ -95,9 +114,9 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
               type="button"
               className="btn btn-primary btn-product"
               onClick={() => addToCart(product.id)}
-              aria-label={`Add ${displayName} to cart`}
+              aria-label={formatMessage(t.product.addToCartAria, { name: displayName })}
             >
-              Add to Cart
+              {t.product.addToCart}
               <Plus size={16} aria-hidden="true" />
             </button>
           )}

@@ -2,35 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, Egg, Leaf, Phone, ShieldCheck } from "lucide-react";
 import { ProductCard } from "@/components/site/ProductCard";
+import { formatMessage } from "@/lib/i18n/config";
+import { getI18n } from "@/lib/i18n/server";
 import { getStore } from "@/lib/store";
 
-export const metadata: Metadata = {
-  title: "Our Eggs",
-  description:
-    "Browse farm-fresh country egg packs from Mana Godavari Farm — 6, 12 and 30 egg packs with live availability and simple UPI checkout.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t.meta.eggs.title,
+    description: t.meta.eggs.description,
+  };
+}
 
-const ASSURANCES = [
-  {
-    title: "100% Natural",
-    text: "Free-roaming country hens, raised without shortcuts.",
-    Icon: Leaf,
-  },
-  {
-    title: "No Chemicals",
-    text: "No hormones or chemical additives — ever.",
-    Icon: ShieldCheck,
-  },
-  {
-    title: "Sourced After You Order",
-    text: "We collect all orders first, then source fresh stock from trusted local poultry farms and deliver as it arrives.",
-    Icon: ClipboardList,
-  },
-] as const;
+const ASSURANCE_ICONS = [Leaf, ShieldCheck, ClipboardList] as const;
 
 export default async function EggsPage() {
   const store = getStore();
-  const [settings, products] = await Promise.all([
+  const [{ t }, settings, products] = await Promise.all([
+    getI18n(),
     store.getSettings(),
     store.listProducts({ activeOnly: true }),
   ]);
@@ -42,17 +31,14 @@ export default async function EggsPage() {
         <div className="container page-hero-inner">
           <span className="eyebrow-pill">
             <Egg size={15} aria-hidden="true" />
-            Farm Fresh · Pure · Local
+            {t.eggs.eyebrow}
           </span>
-          <h1 className="page-hero-title">Our Farm Fresh Eggs</h1>
+          <h1 className="page-hero-title">{t.eggs.title}</h1>
           <p className="page-hero-lead">
-            Pure <span aria-hidden="true">•</span> Nutritious{" "}
-            <span aria-hidden="true">•</span> Local
+            {t.eggs.leadPure} <span aria-hidden="true">•</span> {t.eggs.leadNutritious}{" "}
+            <span aria-hidden="true">•</span> {t.eggs.leadLocal}
           </p>
-          <p className="page-hero-text">
-            Hand-picked packs of wholesome country eggs, collected every morning and
-            delivered fresh to your doorstep.
-          </p>
+          <p className="page-hero-text">{t.eggs.text}</p>
         </div>
       </section>
 
@@ -60,15 +46,17 @@ export default async function EggsPage() {
         <div className="container">
           {!settings.acceptingOrders ? (
             <div className="notice notice-warning" role="status">
-              <strong>Ordering is paused right now.</strong> You can browse our packs below.
-              Please check back soon or{" "}
-              <Link href="/support">contact us</Link> for help.
+              <strong>{t.eggs.pausedTitle}</strong> {t.eggs.pausedTextBefore}
+              <Link href="/support">{t.eggs.pausedLink}</Link>
+              {t.eggs.pausedTextAfter}
             </div>
           ) : null}
 
           <div className="catalog-meta">
             <p className="catalog-count">
-              {products.length} {products.length === 1 ? "pack" : "packs"} available
+              {products.length === 1
+                ? formatMessage(t.eggs.countOne, { count: products.length })
+                : formatMessage(t.eggs.countMany, { count: products.length })}
             </p>
           </div>
 
@@ -87,30 +75,30 @@ export default async function EggsPage() {
               <span className="icon-badge" aria-hidden="true">
                 <Egg size={24} />
               </span>
-              <h2>Fresh stock is on its way</h2>
-              <p>
-                Our next batch of eggs is being packed. Please check back shortly or get in
-                touch with us.
-              </p>
+              <h2>{t.eggs.emptyTitle}</h2>
+              <p>{t.eggs.emptyText}</p>
               <Link href="/support" className="btn btn-primary">
-                Contact Us
+                {t.common.contactUs}
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
           )}
 
           <div className="assurance-row">
-            {ASSURANCES.map(({ title, text, Icon }) => (
-              <div key={title} className="assurance-item">
-                <span className="assurance-icon" aria-hidden="true">
-                  <Icon size={21} />
-                </span>
-                <div>
-                  <h2>{title}</h2>
-                  <p>{text}</p>
+            {t.eggs.assurances.map(({ title, text }, index) => {
+              const Icon = ASSURANCE_ICONS[index] ?? Leaf;
+              return (
+                <div key={title} className="assurance-item">
+                  <span className="assurance-icon" aria-hidden="true">
+                    <Icon size={21} />
+                  </span>
+                  <div>
+                    <h2>{title}</h2>
+                    <p>{text}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -123,15 +111,16 @@ export default async function EggsPage() {
                 <Phone size={22} />
               </span>
               <div>
-                <h2>Not sure which pack to pick?</h2>
+                <h2>{t.eggs.helpTitle}</h2>
                 <p>
-                  Call or WhatsApp us at <a href={phoneHref}>{settings.phone}</a>. We&apos;re
-                  happy to help with family packs, bulk orders and festival deliveries.
+                  {t.eggs.helpTextBefore}
+                  <a href={phoneHref}>{settings.phone}</a>
+                  {t.eggs.helpTextAfter}
                 </p>
               </div>
             </div>
             <Link href="/support" className="btn btn-outline">
-              Contact Us
+              {t.common.contactUs}
               <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>

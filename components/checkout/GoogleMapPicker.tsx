@@ -1,6 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n/client";
+import { formatMessage } from "@/lib/i18n/config";
+import {
+  translateHubName,
+  translateServerError,
+} from "@/lib/i18n/dynamic";
 import { MapPickerFrame, type MapMessageTone } from "./MapPickerFrame";
 import type { MapPickerProps } from "./LeafletMapPicker";
 import {
@@ -86,6 +92,7 @@ export default function GoogleMapPicker({
   zones,
   showHubLine = false,
 }: GoogleMapPickerProps) {
+  const { locale, t } = useI18n();
   const mapElRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<google.maps.Map | null>(null);
   const markerRef = useRef<google.maps.Marker | null>(null);
@@ -102,7 +109,7 @@ export default function GoogleMapPicker({
   >(() => undefined);
 
   const [locating, setLocating] = useState(false);
-  const [message, setMessage] = useState<string | null>("Loading Google Maps…");
+  const [message, setMessage] = useState<string | null>(t.map.loadingGoogle);
   const [messageTone, setMessageTone] = useState<MapMessageTone>("info");
 
   useEffect(() => {
@@ -158,7 +165,7 @@ export default function GoogleMapPicker({
       new Promise<AddressSuggestion[]>((resolve, reject) => {
         const geocoder = geocoderRef.current;
         if (!geocoder) {
-          reject(new Error("The map is still loading. Please try again in a moment."));
+          reject(new Error(t.map.stillLoading));
           return;
         }
         geocoder.geocode(
@@ -188,16 +195,12 @@ export default function GoogleMapPicker({
             } else if (status === "ZERO_RESULTS") {
               resolve([]);
             } else {
-              reject(
-                new Error(
-                  "Search failed right now. Please try again or tap the map to drop your pin.",
-                ),
-              );
+              reject(new Error(t.map.searchFailed));
             }
           },
         );
       }),
-    [],
+    [t],
   );
 
   const {
@@ -219,7 +222,7 @@ export default function GoogleMapPicker({
     const geocoder = geocoderRef.current;
     if (!geocoder) return;
     const seq = ++reverseSeqRef.current;
-    setMessage("Finding the address for this pin…");
+    setMessage(t.map.findingAddress);
     setMessageTone("info");
     geocoder.geocode(
       { location: { lat: nextLat, lng: nextLng }, language: "en", region: "IN" },
@@ -228,17 +231,15 @@ export default function GoogleMapPicker({
         const address = results?.[0]?.formatted_address;
         if (status === "OK" && address) {
           callbacksRef.current.onAddressResolved(address);
-          setMessage("Address filled below. Add your house number and landmark.");
+          setMessage(t.map.addressFilled);
           setMessageTone("success");
         } else {
-          setMessage(
-            "Couldn't fetch the address automatically. Please type your area, village and pincode below.",
-          );
+          setMessage(t.map.addressFailed);
           setMessageTone("error");
         }
       },
     );
-  }, []);
+  }, [t]);
 
   const updatePin = useCallback(
     (
@@ -248,7 +249,7 @@ export default function GoogleMapPicker({
     ) => {
       const map = mapRef.current;
       if (!map) {
-        setMessage("The map is still loading. Please try again in a moment.");
+        setMessage(t.map.stillLoading);
         setMessageTone("error");
         return;
       }
@@ -259,7 +260,7 @@ export default function GoogleMapPicker({
           map,
           position: { lat: nextLat, lng: nextLng },
           draggable: true,
-          title: "Drag to adjust your delivery pin",
+          title: t.map.dragPin,
         });
         marker.addListener("dragend", () => {
           const position = markerRef.current?.getPosition();
@@ -282,13 +283,13 @@ export default function GoogleMapPicker({
       if (typeof options.knownAddress === "string" && options.knownAddress.trim()) {
         reverseSeqRef.current += 1;
         callbacksRef.current.onAddressResolved(options.knownAddress.trim());
-        setMessage("Location found. Check the address below and add your house number.");
+        setMessage(t.map.locationFound);
         setMessageTone("success");
       } else {
         reverseGeocode(nextLat, nextLng);
       }
     },
-    [reverseGeocode, syncHubLine],
+    [reverseGeocode, syncHubLine, t],
   );
 
   useEffect(() => {
@@ -329,7 +330,9 @@ export default function GoogleMapPicker({
             map,
             position: { lat: firstZone.latitude, lng: firstZone.longitude },
             icon: createHubStoreIcon(),
-            title: `${firstZone.name} delivery hub`,
+            title: formatMessage(t.map.hubTitle, {
+              hub: translateHubName(firstZone.name, locale),
+            }),
             zIndex: 5,
             clickable: false,
           });
@@ -348,7 +351,7 @@ export default function GoogleMapPicker({
             map,
             position: { lat: initial.lat, lng: initial.lng },
             draggable: true,
-            title: "Drag to adjust your delivery pin",
+            title: t.map.dragPin,
           });
           marker.addListener("dragend", () => {
             const position = markerRef.current?.getPosition();
@@ -366,9 +369,7 @@ export default function GoogleMapPicker({
       })
       .catch(() => {
         if (cancelled) return;
-        setMessage(
-          "Google Maps couldn't load. Check the API key and internet connection, then reload the page.",
-        );
+        setMessage(t.map.googleFailed);
         setMessageTone("error");
       });
 
@@ -393,18 +394,16 @@ export default function GoogleMapPicker({
       markerRef.current = null;
       geocoderRef.current = null;
     };
-  }, [apiKey]);
+  }, [apiKey, locale, t]);
 
   const handleLocate = () => {
     if (!("geolocation" in navigator)) {
-      setMessage(
-        "Location detection isn't supported on this browser. Search for your area or tap the map to drop a pin.",
-      );
+      setMessage(t.map.geoUnsupported);
       setMessageTone("error");
       return;
     }
     setLocating(true);
-    setMessage("Detecting your current location…");
+    setMessage(t.map.detectingLocation);
     setMessageTone("info");
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -414,17 +413,11 @@ export default function GoogleMapPicker({
       (error) => {
         setLocating(false);
         if (error.code === error.PERMISSION_DENIED) {
-          setMessage(
-            "Location permission was blocked. Allow location access in your browser, or search / tap the map to pin your address.",
-          );
+          setMessage(t.map.permissionBlocked);
         } else if (error.code === error.TIMEOUT) {
-          setMessage(
-            "Location detection timed out. Please try again, or search / tap the map to pin your address.",
-          );
+          setMessage(t.map.geoTimeout);
         } else {
-          setMessage(
-            "Couldn't detect your location. Please try again, or search / tap the map to pin your address.",
-          );
+          setMessage(t.map.locateFailed);
         }
         setMessageTone("error");
       },
@@ -446,7 +439,7 @@ export default function GoogleMapPicker({
   const handleSearch = async () => {
     const q = query.trim();
     if (q.length < 2) {
-      setMessage("Type a village, area or pincode to search.");
+      setMessage(t.map.queryTooShort);
       setMessageTone("error");
       return;
     }
@@ -454,13 +447,13 @@ export default function GoogleMapPicker({
       chooseSuggestion(suggestions[activeIndex >= 0 ? activeIndex : 0]);
       return;
     }
-    setMessage("Searching for this place…");
+    setMessage(t.map.searchingPlace);
     setMessageTone("info");
     const outcome = await searchNow();
     if (outcome.results.length > 0) {
       chooseSuggestion(outcome.results[0]);
     } else if (outcome.error) {
-      setMessage(outcome.error);
+      setMessage(translateServerError(outcome.error, locale));
       setMessageTone("error");
     }
   };
@@ -468,7 +461,7 @@ export default function GoogleMapPicker({
   return (
     <MapPickerFrame
       mapRef={mapElRef}
-      providerLabel="Google Maps"
+      providerLabel={t.map.providerGoogle}
       query={query}
       onQueryChange={setQuery}
       onSearch={() => void handleSearch()}

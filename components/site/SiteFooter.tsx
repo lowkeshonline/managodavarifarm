@@ -2,13 +2,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import type { StoreSettings } from "@/lib/types";
+import { formatMessage } from "@/lib/i18n/config";
+import {
+  translateAddress,
+  translateDeliveryAreas,
+  translateSettingTagline,
+} from "@/lib/i18n/dynamic";
+import { getI18n } from "@/lib/i18n/server";
 import { InstagramIcon } from "@/components/site/InstagramIcon";
 
 interface SiteFooterProps {
   settings: StoreSettings;
 }
 
-export function SiteFooter({ settings }: SiteFooterProps) {
+export async function SiteFooter({ settings }: SiteFooterProps) {
+  const { locale, t } = await getI18n();
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, "")}`;
   const instagramHandle = settings.instagram
     ? `@${settings.instagram.replace(/\/+$/, "").split("/").pop()}`
@@ -18,54 +26,53 @@ export function SiteFooter({ settings }: SiteFooterProps) {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <Link href="/" className="footer-logo-chip" aria-label="Mana Godavari Farm — home">
+            <Link href="/" className="footer-logo-chip" aria-label={t.nav.logoAria}>
               <Image
                 src="/images/mana-godavari-farm-logo.png"
-                alt="Mana Godavari Farm"
+                alt={t.nav.logoAlt}
                 width={756}
                 height={383}
                 className="footer-logo"
               />
             </Link>
-            <p className="footer-about">
-              A local farm from the Godavari delta, bringing you fresh, natural country eggs
-              with honest care — from our hens to your home.
+            <p className="footer-about">{t.footer.about}</p>
+            <p className="footer-tagline">
+              {translateSettingTagline(settings.tagline, locale)}
             </p>
-            <p className="footer-tagline">{settings.tagline}</p>
           </div>
 
           <div className="footer-col">
-            <h3 className="footer-heading">Explore</h3>
+            <h3 className="footer-heading">{t.footer.explore}</h3>
             <ul className="footer-list">
               <li>
-                <Link href="/">Home</Link>
+                <Link href="/">{t.footer.home}</Link>
               </li>
               <li>
-                <Link href="/eggs">Our Eggs</Link>
+                <Link href="/eggs">{t.footer.ourEggs}</Link>
               </li>
               <li>
-                <Link href="/#about">About Our Farm</Link>
+                <Link href="/#about">{t.footer.aboutOurFarm}</Link>
               </li>
               <li>
-                <Link href="/cart">Your Cart</Link>
+                <Link href="/cart">{t.footer.yourCart}</Link>
               </li>
             </ul>
           </div>
 
           <div className="footer-col">
-            <h3 className="footer-heading">Help</h3>
+            <h3 className="footer-heading">{t.footer.help}</h3>
             <ul className="footer-list">
               <li>
-                <Link href="/track">Track Your Order</Link>
+                <Link href="/track">{t.footer.trackYourOrder}</Link>
               </li>
               <li>
-                <Link href="/support">Contact &amp; Support</Link>
+                <Link href="/support">{t.footer.contactAndSupport}</Link>
               </li>
               <li>
-                <Link href="/support#faq">Delivery &amp; Payment FAQs</Link>
+                <Link href="/support#faq">{t.footer.faqs}</Link>
               </li>
               <li>
-                <Link href="/support#support-form">Report a Payment Issue</Link>
+                <Link href="/support#support-form">{t.footer.reportPaymentIssue}</Link>
               </li>
               <li>
                 <a href={phoneHref}>{settings.phone}</a>
@@ -74,11 +81,11 @@ export function SiteFooter({ settings }: SiteFooterProps) {
           </div>
 
           <div className="footer-col">
-            <h3 className="footer-heading">Visit &amp; Delivery</h3>
+            <h3 className="footer-heading">{t.footer.visitAndDelivery}</h3>
             <ul className="footer-contact">
               <li>
                 <MapPin size={17} aria-hidden="true" />
-                <span>{settings.address}</span>
+                <span>{translateAddress(settings.address, locale)}</span>
               </li>
               <li>
                 <Phone size={17} aria-hidden="true" />
@@ -104,17 +111,21 @@ export function SiteFooter({ settings }: SiteFooterProps) {
               ) : null}
             </ul>
             <p className="footer-delivery-note">
-              <strong>Delivering to:</strong> {settings.deliveryAreas}
+              <strong>{t.footer.deliveringTo}</strong>{" "}
+              {translateDeliveryAreas(settings.deliveryAreas, locale)}
             </p>
           </div>
         </div>
 
         <div className="footer-bottom">
           <p>
-            © {new Date().getFullYear()} {settings.brandName}. Made with care in Andhra Pradesh.
+            {formatMessage(t.footer.copyright, {
+              year: new Date().getFullYear(),
+              brandName: settings.brandName,
+            })}
           </p>
           <div className="footer-bottom-links">
-            <Link href="/admin/login">Admin</Link>
+            <Link href="/admin/login">{t.common.admin}</Link>
           </div>
         </div>
       </div>

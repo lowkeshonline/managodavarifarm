@@ -1,8 +1,13 @@
+import type { Locale } from "./i18n/config";
 import type {
   OrderStatus,
   PaymentStatus,
   SupportStatus,
 } from "./types";
+
+function dateLocale(locale: Locale): string {
+  return locale === "te" ? "te-IN-u-nu-latn" : "en-IN";
+}
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: "Pending",
@@ -45,8 +50,8 @@ export function rupeesToPaise(rupees: number): number {
   return Math.round(rupees * 100);
 }
 
-export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatDateTime(iso: string, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -57,8 +62,8 @@ export function formatDateTime(iso: string): string {
   }).format(new Date(iso));
 }
 
-export function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatDate(iso: string, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -66,8 +71,8 @@ export function formatDate(iso: string): string {
   }).format(new Date(iso));
 }
 
-export function formatTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
+export function formatTime(iso: string, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -76,10 +81,10 @@ export function formatTime(iso: string): string {
 }
 
 /** Formats a YYYY-MM-DD calendar date as e.g. "Monday, 5 January 2027". */
-export function formatDateKey(dateKey: string): string {
+export function formatDateKey(dateKey: string, locale: Locale = "en"): string {
   const date = new Date(`${dateKey}T00:00:00+05:30`);
   if (Number.isNaN(date.getTime())) return dateKey;
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -115,8 +120,8 @@ export function formatPhoneDisplay(phone: string): string {
   return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
-export function packLabel(packSize: number): string {
-  return `${packSize} pcs`;
+export function packLabel(packSize: number, locale: Locale = "en"): string {
+  return locale === "te" ? `${packSize} గుడ్లు` : `${packSize} pcs`;
 }
 
 export function slugify(value: string): string {

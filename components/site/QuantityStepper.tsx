@@ -1,6 +1,8 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
+import { formatMessage } from "@/lib/i18n/config";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/format";
 
 interface QuantityStepperProps {
@@ -22,6 +24,7 @@ export function QuantityStepper({
   disabled = false,
   className,
 }: QuantityStepperProps) {
+  const { t } = useI18n();
   const canDecrease = !disabled && value > min;
   const canIncrease = !disabled && value < max;
 
@@ -29,7 +32,7 @@ export function QuantityStepper({
     <div
       className={cn("qty-stepper", disabled && "is-disabled", className)}
       role="group"
-      aria-label={`${label} quantity`}
+      aria-label={formatMessage(t.product.quantityAria, { label })}
     >
       <button
         type="button"
@@ -38,8 +41,8 @@ export function QuantityStepper({
         disabled={!canDecrease}
         aria-label={
           value === 1 && min === 0
-            ? `Remove ${label} from cart`
-            : `Decrease quantity of ${label}`
+            ? formatMessage(t.product.removeFromCartAria, { label })
+            : formatMessage(t.product.decreaseAria, { label })
         }
       >
         <Minus size={15} aria-hidden="true" />
@@ -52,7 +55,7 @@ export function QuantityStepper({
         className="qty-btn"
         onClick={() => onChange(value + 1)}
         disabled={!canIncrease}
-        aria-label={`Increase quantity of ${label}`}
+        aria-label={formatMessage(t.product.increaseAria, { label })}
       >
         <Plus size={15} aria-hidden="true" />
       </button>

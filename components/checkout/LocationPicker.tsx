@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useI18n } from "@/lib/i18n/client";
 import type { MapPickerProps } from "./LeafletMapPicker";
 
 const GoogleMapPicker = dynamic(() => import("./GoogleMapPicker"), {
@@ -14,10 +15,11 @@ const LeafletMapPicker = dynamic(() => import("./LeafletMapPicker"), {
 });
 
 function MapPlaceholder() {
+  const { t } = useI18n();
   return (
     <div className="map-placeholder" role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" />
-      Loading map…
+      {t.common.loadingMap}
     </div>
   );
 }

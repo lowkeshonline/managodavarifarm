@@ -4,8 +4,8 @@
    ========================================================================== */
 
 :root {
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
-  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-display-latin, "Fraunces"), "Iowan Old Style", Georgia, serif;
+  --font-body: var(--font-body-latin, "Manrope"), system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --green-950: #12301b;
   --green-900: #173d22;
@@ -526,6 +526,7 @@ button:disabled {
 }
 
 .site-header-inner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5339,5 +5340,397 @@ a.support-contact-card:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Language prompt & switcher --------------------------------------------- */
+.lang-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(18, 48, 27, 0.52);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: lang-backdrop-in 0.2s ease both;
+}
+
+.lang-modal {
+  position: relative;
+  width: min(100%, 560px);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 32px 30px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--paper) 0%, var(--cream) 100%);
+  color: var(--ink);
+  font-family: var(--font-body);
+  box-shadow: var(--shadow-lg);
+  animation: lang-modal-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.lang-modal:focus {
+  outline: none;
+}
+
+.lang-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--muted);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.lang-modal-close:hover {
+  border-color: var(--line-strong);
+  background: var(--green-50);
+  color: var(--green-800);
+}
+
+.lang-modal-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border: 1px solid var(--green-100);
+  border-radius: 15px;
+  background: var(--green-50);
+  color: var(--green-700);
+}
+
+.lang-modal-brand {
+  margin-bottom: 10px;
+  color: var(--green-700);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.lang-modal-title {
+  color: var(--green-900);
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.lang-modal-title-te {
+  margin-top: 6px;
+  color: var(--green-800);
+  font-family: var(--font-telugu, "Mandali", "Nirmala UI", "Gautami", sans-serif);
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.lang-modal-subtitle {
+  max-width: 42ch;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.96rem;
+  line-height: 1.65;
+}
+
+.lang-modal [lang="te"] {
+  font-family: var(--font-telugu, "Mandali", "Nirmala UI", "Gautami", sans-serif);
+}
+
+.lang-modal-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.lang-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-height: 96px;
+  padding: 17px 18px 15px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.lang-option:hover {
+  border-color: rgba(35, 90, 49, 0.45);
+  background: var(--green-50);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.lang-option:active {
+  transform: translateY(0);
+}
+
+.lang-option-title {
+  color: var(--green-800);
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.lang-option-title[lang="te"] {
+  font-family: var(--font-telugu, "Mandali", "Nirmala UI", "Gautami", sans-serif);
+}
+
+.lang-option-sub {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.lang-modal-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.79rem;
+  line-height: 1.6;
+}
+
+@keyframes lang-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lang-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Language switcher ------------------------------------------------------ */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: inset 0 1px 2px rgba(33, 48, 33, 0.04);
+}
+
+.lang-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.lang-switcher-btn[lang="te"] {
+  font-family: var(--font-telugu, "Mandali", "Nirmala UI", "Gautami", sans-serif);
+  font-size: 0.82rem;
+}
+
+.lang-switcher-btn:hover {
+  background: rgba(35, 90, 49, 0.07);
+  color: var(--green-800);
+}
+
+.lang-switcher-btn.is-active {
+  background: var(--green-700);
+  color: #fffdf6;
+  box-shadow: 0 4px 10px -6px rgba(28, 74, 41, 0.8);
+}
+
+.lang-switcher-btn.is-active:hover {
+  background: var(--green-700);
+  color: #fffdf6;
+}
+
+.lang-switcher-center {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .lang-switcher-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    display: inline-flex;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (max-width: 660px) {
+  .header-order-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .lang-switcher-center .lang-switcher-btn {
+    min-height: 28px;
+    padding: 4px 9px;
+  }
+}
+
+@media (max-width: 380px) {
+  .site-header-inner .brand-logo {
+    height: 46px;
+  }
+
+  .lang-switcher-center {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .lang-switcher-center .lang-switcher-btn {
+    padding: 4px 8px;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .lang-modal-backdrop {
+    padding: 14px;
+  }
+
+  .lang-modal {
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    padding: 26px 20px 20px;
+  }
+
+  .lang-modal-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .lang-option {
+    min-height: 0;
+    padding: 14px 16px;
+  }
+}
+
+/* Telugu typography ------------------------------------------------------ */
+html[lang="te"] {
+  --font-display:
+    var(--font-display-latin, "Fraunces"), "Iowan Old Style", Georgia, serif,
+    var(--font-telugu, "Mandali"), "Nirmala UI", "Gautami", sans-serif;
+  --font-body:
+    var(--font-body-latin, "Manrope"), system-ui, -apple-system, "Segoe UI",
+    var(--font-telugu, "Mandali"), "Nirmala UI", "Gautami", sans-serif;
+}
+
+html[lang="te"] body {
+  line-height: 1.68;
+}
+
+html[lang="te"] .footer-heading,
+html[lang="te"] .section-kicker,
+html[lang="te"] .eyebrow-pill,
+html[lang="te"] .cta-band-kicker,
+html[lang="te"] .btn,
+html[lang="te"] .badge {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+html[lang="te"] .hero-title,
+html[lang="te"] .page-hero-title,
+html[lang="te"] .section-title,
+html[lang="te"] .story-slide-title {
+  letter-spacing: normal;
+  line-height: 1.32;
+}
+
+html[lang="te"] .desktop-nav {
+  gap: 2px;
+}
+
+html[lang="te"] .nav-link {
+  padding: 8px 10px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+html[lang="te"] .btn {
+  padding: 11px 22px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+html[lang="te"] .btn-sm {
+  padding: 8px 15px;
+  font-size: 0.82rem;
+}
+
+html[lang="te"] .badge {
+  padding: 4px 12px;
+  line-height: 1.6;
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  html[lang="te"] .site-header-inner {
+    gap: 10px;
+  }
+
+  html[lang="te"] .btn {
+    white-space: normal;
   }
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/client";
 
 interface CopyButtonProps {
   value: string;
@@ -13,10 +14,11 @@ interface CopyButtonProps {
 
 export function CopyButton({
   value,
-  label = "Copy",
-  copiedLabel = "Copied!",
+  label,
+  copiedLabel,
   className,
 }: CopyButtonProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -62,7 +64,11 @@ export function CopyButton({
       aria-live="polite"
     >
       {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-      {failed ? "Copy failed — select & copy" : copied ? copiedLabel : label}
+      {failed
+        ? t.common.copyFailed
+        : copied
+          ? (copiedLabel ?? t.common.copied)
+          : (label ?? t.common.copy)}
     </button>
   );
 }
