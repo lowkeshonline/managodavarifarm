@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Egg, Plus } from "lucide-react";
+import { Plus, Tag } from "lucide-react";
 import { QuantityStepper } from "@/components/site/QuantityStepper";
 import { addToCart, setCartQuantity, useCartLines } from "@/lib/cart-store";
 import { cn, formatINR, packLabel } from "@/lib/format";
@@ -18,6 +18,8 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
   const quantity = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const available = product.isActive && acceptingOrders;
   const displayName = `${product.name} (${packLabel(product.packSize)})`;
+  const pricePerEggPaise = Math.round(product.pricePaise / product.packSize);
+  const badges = product.badges ?? [];
 
   return (
     <article className={cn("product-card", !available && "is-unavailable", className)}>
@@ -31,10 +33,12 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
           className="product-img"
           unoptimized={product.imageUrl.startsWith("http")}
         />
-        {product.badge ? <span className="product-badge">{product.badge}</span> : null}
-        <span className="product-pack-tag">
-          <Egg size={14} aria-hidden="true" />
-          {packLabel(product.packSize)}
+        <span className="product-price-egg">
+          <Tag size={13} aria-hidden="true" />
+          <span>
+            <span className="product-price-egg-label">Price per egg</span>
+            <strong>{formatINR(pricePerEggPaise)}</strong>
+          </span>
         </span>
       </div>
 
@@ -50,6 +54,16 @@ export function ProductCard({ product, acceptingOrders, className }: ProductCard
             </span>
           </p>
         </div>
+
+        {badges.length > 0 ? (
+          <ul className="product-labels" aria-label="Product labels">
+            {badges.map((badge) => (
+              <li key={badge} className="product-label">
+                {badge}
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         <p className="product-desc">{product.description}</p>
 

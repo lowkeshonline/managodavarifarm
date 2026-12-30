@@ -86,9 +86,11 @@ export default async function AdminProductsPage() {
                     <span className="admin-badge admin-badge-neutral">
                       {formatINR(product.pricePaise)}
                     </span>
-                    {product.badge ? (
-                      <span className="admin-badge admin-badge-info">{product.badge}</span>
-                    ) : null}
+                    {product.badges.map((badge) => (
+                      <span key={badge} className="admin-badge admin-badge-info">
+                        {badge}
+                      </span>
+                    ))}
                   </span>
                 </span>
                 <span className="admin-product-toggle">

@@ -49,7 +49,7 @@ const PRODUCT_FIELDS = [
   "packSize",
   "priceRupees",
   "imageUrl",
-  "badge",
+  "badges",
   "isActive",
   "sortOrder",
 ] as const;
@@ -267,7 +267,7 @@ export async function saveProductAction(
     packSize: values.packSize,
     priceRupees: values.priceRupees,
     imageUrl: values.imageUrl,
-    badge: values.badge,
+    badges: values.badges,
     isActive: values.isActive === "on",
     sortOrder: values.sortOrder,
   });
@@ -287,7 +287,7 @@ export async function saveProductAction(
     packSize: data.packSize,
     pricePaise: rupeesToPaise(data.priceRupees),
     imageUrl: data.imageUrl,
-    badge: data.badge?.trim() ? data.badge.trim() : null,
+    badges: data.badges,
     isActive: data.isActive,
     sortOrder: data.sortOrder,
   };
@@ -340,6 +340,41 @@ export async function saveProductAction(
       ok: false,
       message: errorText(error, "Could not save the product."),
       values,
+    };
+  }
+}
+
+export async function deleteProductAction(
+  _previous: AdminActionState | null,
+  formData: FormData,
+): Promise<AdminActionState> {
+  await requireAdmin();
+  const productId = text(formData, "productId").trim();
+  if (!productId) {
+    return { ok: false, message: "Missing product." };
+  }
+
+  try {
+    const store = getStore();
+    const existing = await store.getProductById(productId);
+    if (!existing) {
+      return { ok: false, message: "That product no longer exists." };
+    }
+    const deleted = await store.deleteProduct(productId);
+    if (!deleted) {
+      return { ok: false, message: "That product no longer exists." };
+    }
+    revalidateStorefront();
+    revalidatePath("/admin/products");
+    return {
+      ok: true,
+      message: `Deleted ${existing.name} (${packLabel(existing.packSize)}).`,
+    };
+  } catch (error) {
+    console.error("[admin] deleteProduct failed:", error);
+    return {
+      ok: false,
+      message: errorText(error, "Could not delete the product."),
     };
   }
 }

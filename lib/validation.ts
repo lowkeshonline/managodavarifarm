@@ -170,6 +170,21 @@ export const geoSearchSchema = z.object({
   q: z.string().trim().min(2, "Type a village, area or pincode.").max(120),
 });
 
+/** Splits the admin's comma/newline-separated labels into a clean, unique list. */
+export function parseProductBadges(value: string): string[] {
+  const seen = new Set<string>();
+  const badges: string[] = [];
+  for (const part of value.split(/[\n,]+/)) {
+    const badge = part.trim();
+    if (!badge) continue;
+    const key = badge.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    badges.push(badge);
+  }
+  return badges;
+}
+
 export const productInputSchema = z.object({
   name: z.string().trim().min(2, "Enter a product name.").max(60, "Name is too long."),
   description: z
@@ -187,7 +202,16 @@ export const productInputSchema = z.object({
     .min(1, "Price must be at least ₹1.")
     .max(100000, "Price is too high."),
   imageUrl: imageUrlSchema,
-  badge: z.string().trim().max(30, "Badge is too long.").optional(),
+  badges: z
+    .string()
+    .max(400, "Labels are too long.")
+    .optional()
+    .transform((value) => parseProductBadges(value ?? ""))
+    .pipe(
+      z
+        .array(z.string().max(30, "Each label must be 30 characters or fewer."))
+        .max(8, "Add at most 8 labels."),
+    ),
   isActive: z.boolean(),
   sortOrder: z.coerce
     .number({ error: "Enter a display order." })

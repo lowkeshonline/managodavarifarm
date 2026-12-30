@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef } from "react";
 import { LoaderCircle, Plus, Save } from "lucide-react";
 import { saveProductAction } from "@/app/admin/actions";
+import { DeleteProductButton } from "@/components/admin/DeleteProductButton";
 import type { AdminActionState } from "@/lib/admin-action-types";
 import { cn, paiseToRupees } from "@/lib/format";
 import type { Product } from "@/lib/types";
@@ -59,6 +60,7 @@ export function ProductForm({ product }: ProductFormProps) {
   const effectiveId = product?.id ?? state?.createdId ?? "";
 
   return (
+    <>
     <form ref={formRef} action={formAction} className="admin-product-form" noValidate>
       <input type="hidden" name="productId" value={effectiveId} />
 
@@ -187,24 +189,26 @@ export function ProductForm({ product }: ProductFormProps) {
           </Field>
         </div>
 
-        <Field
-          id={`${idBase}-badge`}
-          label="Badge"
-          optional
-          error={errors.badge}
-          hint="Short label such as “Most popular”. Leave empty for no badge."
-        >
-          <input
-            id={`${idBase}-badge`}
-            name="badge"
-            type="text"
-            className={cn("admin-input", errors.badge && "has-error")}
-            defaultValue={v?.badge ?? product?.badge ?? ""}
-            placeholder="e.g. Most popular"
-            maxLength={30}
-            disabled={pending}
-          />
-        </Field>
+        <div className="admin-field admin-field-full">
+          <Field
+            id={`${idBase}-badges`}
+            label="Labels / badges"
+            optional
+            error={errors.badges}
+            hint="Add multiple short labels separated by commas or new lines (up to 8)."
+          >
+            <textarea
+              id={`${idBase}-badges`}
+              name="badges"
+              className={cn("admin-input admin-textarea", errors.badges && "has-error")}
+              defaultValue={v?.badges ?? (product?.badges ?? []).join(", ")}
+              rows={2}
+              maxLength={400}
+              placeholder="e.g. Most popular, High protein"
+              disabled={pending}
+            />
+          </Field>
+        </div>
 
         <div className="admin-field">
           <span className="admin-label">Availability</span>
@@ -254,5 +258,12 @@ export function ProductForm({ product }: ProductFormProps) {
         ) : null}
       </div>
     </form>
+    {product ? (
+      <DeleteProductButton
+        productId={product.id}
+        productLabel={`${product.name} (${product.packSize} pcs)`}
+      />
+    ) : null}
+    </>
   );
 }

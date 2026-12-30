@@ -75,7 +75,17 @@ async function readDb(): Promise<DemoDb> {
     const raw = await fs.readFile(DB_FILE, "utf8");
     const parsed = JSON.parse(raw) as Partial<DemoDb>;
     return {
-      products: parsed.products ?? [],
+      products: (parsed.products ?? []).map((product) => {
+        const legacy = product as Product & { badge?: string | null };
+        const badges = Array.isArray(legacy.badges)
+          ? legacy.badges.filter((badge) => typeof badge === "string" && badge.trim())
+          : legacy.badge
+            ? [legacy.badge]
+            : [];
+        const rest = { ...legacy };
+        delete rest.badge;
+        return { ...rest, badges };
+      }),
       orders: parsed.orders ?? [],
       orderDrafts: parsed.orderDrafts ?? [],
       orderItems: parsed.orderItems ?? [],
@@ -146,6 +156,15 @@ export const demoStore: Store = {
       if (!product) return null;
       Object.assign(product, patch, { updatedAt: new Date().toISOString() });
       return product;
+    });
+  },
+
+  async deleteProduct(id) {
+    return mutate((db) => {
+      const index = db.products.findIndex((product) => product.id === id);
+      if (index === -1) return false;
+      db.products.splice(index, 1);
+      return true;
     });
   },
 

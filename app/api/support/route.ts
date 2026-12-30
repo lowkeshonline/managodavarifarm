@@ -1,5 +1,6 @@
 import { readJsonObject } from "@/lib/request-body";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { notifySupportQuery } from "@/lib/notifications";
 import { checkRateLimit, getClientKey } from "@/lib/rate-limit";
 import { getStore } from "@/lib/store";
 import { firstIssue, supportQuerySchema } from "@/lib/validation";
@@ -32,11 +33,18 @@ export async function POST(request: Request) {
   }
 
   try {
-    await getStore().createSupportQuery({
+    const query = await getStore().createSupportQuery({
       name: parsed.data.name,
       phone: parsed.data.phone,
       subject: parsed.data.subject,
       message: parsed.data.message,
+    });
+    after(async () => {
+      try {
+        await notifySupportQuery(query);
+      } catch (error) {
+        console.error("[api/support] support notification failed:", error);
+      }
     });
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {

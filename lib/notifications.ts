@@ -7,7 +7,7 @@ import {
   PAYMENT_STATUS_LABELS,
   ORDER_STATUS_LABELS,
 } from "@/lib/format";
-import type { OrderWithDetails } from "@/lib/types";
+import type { OrderWithDetails, SupportQuery } from "@/lib/types";
 
 const NOTIFY_TIMEOUT_MS = 5000;
 
@@ -190,5 +190,41 @@ export async function notifyNewOrder(order: OrderWithDetails): Promise<void> {
 
   if (!hasWhatsApp && !hasTelegram) {
     console.info("[notifications] No alert channel configured; skipping new-order alert.");
+  }
+}
+
+/** Formatted Telegram HTML message for a new support query. */
+export function buildSupportTelegramMessage(query: SupportQuery): string {
+  return [
+    "🆘 <b>New Support Message</b>",
+    `🕒 <i>${escapeHtml(formatDateTime(query.createdAt))}</i>`,
+    "",
+    `<b>📨 Subject:</b> ${escapeHtml(query.subject)}`,
+    "",
+    "<b>👤 Customer</b>",
+    escapeHtml(query.name),
+    `📞 ${escapeHtml(formatPhoneDisplay(query.phone))}`,
+    "",
+    "<b>💬 Message</b>",
+    escapeHtml(query.message),
+    "",
+    `🆔 <code>${escapeHtml(query.id)}</code>`,
+  ].join("\n");
+}
+
+/** Sends the new support message to the farm's Telegram bot. Errors are logged only. */
+export async function notifySupportQuery(query: SupportQuery): Promise<void> {
+  const config = getConfig();
+  const hasTelegram = Boolean(config.telegramBotToken && config.telegramChatId);
+
+  if (!hasTelegram) {
+    console.info("[notifications] Telegram not configured; skipping support alert.");
+    return;
+  }
+
+  try {
+    await sendTelegram(config, buildSupportTelegramMessage(query));
+  } catch (error) {
+    console.error("[notifications] Telegram support alert failed:", error);
   }
 }

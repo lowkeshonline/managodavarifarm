@@ -60,6 +60,7 @@ export interface Store {
     id: string,
     patch: Partial<ProductEditableFields>,
   ): Promise<Product | null>;
+  deleteProduct(id: string): Promise<boolean>;
 
   getSettings(): Promise<StoreSettings>;
   updateSettings(settings: StoreSettings): Promise<StoreSettings>;

@@ -1527,6 +1527,20 @@ td.admin-cell-sub {
   margin-top: 2px;
 }
 
+.admin-delete-product {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--admin-line);
+}
+
+.admin-delete-product .admin-alert {
+  margin: 0;
+}
+
 .admin-inline-form {
   display: flex;
   flex-direction: column;
@@ -1729,7 +1743,7 @@ td.admin-cell-sub {
 /* Products --------------------------------------------------------------- */
 .admin-products-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -2070,10 +2084,6 @@ td.admin-cell-sub {
 }
 
 @media (max-width: 1100px) {
-  .admin-products-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .admin-detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }

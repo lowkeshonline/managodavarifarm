@@ -31,7 +31,7 @@ export interface Product {
   packSize: number;
   pricePaise: number;
   imageUrl: string;
-  badge: string | null;
+  badges: string[];
   isActive: boolean;
   sortOrder: number;
   createdAt: string;
@@ -45,7 +45,7 @@ export type ProductEditableFields = Pick<
   | "packSize"
   | "pricePaise"
   | "imageUrl"
-  | "badge"
+  | "badges"
   | "isActive"
   | "sortOrder"
 >;

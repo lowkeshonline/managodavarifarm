@@ -34,7 +34,8 @@ interface ProductRow {
   pack_size: number;
   price_paise: number;
   image_url: string;
-  badge: string | null;
+  badges: string[] | null;
+  badge?: string | null;
   is_active: boolean;
   sort_order: number;
   created_at: string;
@@ -130,7 +131,11 @@ function mapProduct(row: ProductRow): Product {
     packSize: row.pack_size,
     pricePaise: row.price_paise,
     imageUrl: row.image_url,
-    badge: row.badge,
+    badges: Array.isArray(row.badges)
+      ? row.badges.filter((badge) => typeof badge === "string" && badge.trim())
+      : row.badge
+        ? [row.badge]
+        : [],
     isActive: row.is_active,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
@@ -287,7 +292,7 @@ export const supabaseStore: Store = {
         pack_size: product.packSize,
         price_paise: product.pricePaise,
         image_url: product.imageUrl,
-        badge: product.badge,
+        badges: product.badges,
         is_active: product.isActive,
         sort_order: product.sortOrder,
         created_at: product.createdAt,
@@ -307,7 +312,7 @@ export const supabaseStore: Store = {
     if (patch.packSize !== undefined) row.pack_size = patch.packSize;
     if (patch.pricePaise !== undefined) row.price_paise = patch.pricePaise;
     if (patch.imageUrl !== undefined) row.image_url = patch.imageUrl;
-    if (patch.badge !== undefined) row.badge = patch.badge;
+    if (patch.badges !== undefined) row.badges = patch.badges;
     if (patch.isActive !== undefined) row.is_active = patch.isActive;
     if (patch.sortOrder !== undefined) row.sort_order = patch.sortOrder;
 
@@ -319,6 +324,17 @@ export const supabaseStore: Store = {
       .maybeSingle();
     if (error) fail("updateProduct", error);
     return data ? mapProduct(data as ProductRow) : null;
+  },
+
+  async deleteProduct(id) {
+    const supabase = createAdminSupabase();
+    const { data, error } = await supabase
+      .from("products")
+      .delete()
+      .eq("id", id)
+      .select("id");
+    if (error) fail("deleteProduct", error);
+    return Boolean(data?.length);
   },
 
   async getSettings() {
