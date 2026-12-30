@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
@@ -20,6 +20,16 @@ import {
 } from "lucide-react";
 import { signOutAction } from "@/app/admin/actions";
 import { cn } from "@/lib/format";
+
+function NavLinkPending() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      className={cn("admin-nav-pending", pending && "is-pending")}
+      aria-hidden="true"
+    />
+  );
+}
 
 function SignOutButton() {
   const { pending } = useFormStatus();
@@ -97,6 +107,7 @@ export function AdminShell({ email, demoMode, children }: AdminShellProps) {
               >
                 <Icon size={18} aria-hidden="true" />
                 {label}
+                <NavLinkPending />
               </Link>
             );
           })}

@@ -16,6 +16,34 @@ export interface AdminSession {
 
 const DEMO_COOKIE_NAME = "mgf_admin_session";
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
+const ADMIN_LOOKUP_TTL_MS = 60_000;
+const ADMIN_LOOKUP_MAX_ENTRIES = 100;
+const adminLookupCache = new Map<string, number>();
+
+function hasFreshAdminLookup(userId: string): boolean {
+  const expiresAt = adminLookupCache.get(userId);
+  if (expiresAt === undefined) return false;
+  if (expiresAt <= Date.now()) {
+    adminLookupCache.delete(userId);
+    return false;
+  }
+  return true;
+}
+
+function cacheAdminLookup(userId: string): void {
+  if (adminLookupCache.size >= ADMIN_LOOKUP_MAX_ENTRIES) {
+    const now = Date.now();
+    for (const [key, expiresAt] of adminLookupCache) {
+      if (expiresAt <= now) adminLookupCache.delete(key);
+    }
+    while (adminLookupCache.size >= ADMIN_LOOKUP_MAX_ENTRIES) {
+      const oldestKey = adminLookupCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      adminLookupCache.delete(oldestKey);
+    }
+  }
+  adminLookupCache.set(userId, Date.now() + ADMIN_LOOKUP_TTL_MS);
+}
 
 function safeEqual(left: string, right: string): boolean {
   const leftDigest = createHash("sha256").update(left).digest();
@@ -75,24 +103,29 @@ export async function getAdminSession(): Promise<AdminSession | null> {
 
   try {
     const supabase = await createSupabaseAuthClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user?.email) return null;
+    const { data, error: claimsError } = await supabase.auth.getClaims();
+    if (claimsError || !data) return null;
+    const claims = data.claims;
+    const userId = typeof claims.sub === "string" ? claims.sub : null;
+    const email = typeof claims.email === "string" ? claims.email : null;
+    if (!userId || !email) return null;
 
-    const admin = createAdminSupabase();
-    const { data: adminRow, error } = await admin
-      .from("admin_users")
-      .select("user_id, email")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (error) {
-      console.error("[admin-auth] admin lookup failed:", error.message);
-      return null;
+    if (!hasFreshAdminLookup(userId)) {
+      const admin = createAdminSupabase();
+      const { data: adminRow, error } = await admin
+        .from("admin_users")
+        .select("user_id, email")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (error) {
+        console.error("[admin-auth] admin lookup failed:", error.message);
+        return null;
+      }
+      if (!adminRow) return null;
+      cacheAdminLookup(userId);
     }
-    if (!adminRow) return null;
 
-    return { email: user.email, userId: user.id, mode: "supabase" };
+    return { email, userId, mode: "supabase" };
   } catch (error) {
     console.error("[admin-auth] session check failed:", error);
     return null;

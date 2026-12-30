@@ -113,6 +113,27 @@
   color: #fffdf6;
 }
 
+.admin-nav-pending {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0;
+}
+
+.admin-nav-pending.is-pending {
+  opacity: 0.75;
+  animation: spin 0.7s linear infinite;
+}
+
+.admin-nav-link:has(.admin-nav-pending.is-pending) {
+  background: rgba(255, 253, 246, 0.12);
+  color: #fffdf6;
+}
+
 .admin-nav-link.is-active {
   background: #fffdf6;
   color: var(--green-900);
@@ -244,6 +265,19 @@
 .admin-content {
   padding: 30px 32px 64px;
   max-width: 1440px;
+}
+
+.admin-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 56px 20px;
+  border-radius: 20px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-line);
+  color: var(--admin-muted);
+  font-size: 0.92rem;
 }
 
 /* Page head -------------------------------------------------------------- */

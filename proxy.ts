@@ -32,7 +32,9 @@ export async function proxy(request: NextRequest) {
   });
 
   // Triggers a token refresh if needed and writes refreshed cookies to the response.
-  await supabase.auth.getUser();
+  // getClaims() verifies asymmetric JWTs locally (via cached JWKS) and only
+  // falls back to an Auth getUser() request for HS256 keys.
+  await supabase.auth.getClaims();
 
   return response;
 }
